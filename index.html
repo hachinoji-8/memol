@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MEMoL 光の遊び</title>
+<meta name="claude:search" content="MEMoL は、夜空のような画面に現れる白い光の玉にすぐ触れ、青や赤に染まる色とルールの入れ替わりに合わせて手を出したり止めたりする、認知の働きを楽しく見る試作のゲームです。最後に瞬発力・処理速度・判断力・抑制力・切り替え力の五つを、うねりながら形になる五角形のレーダーチャートで示します。重心動揺アプリ JOLiL と同じ光の玉の見た目です。">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#02060d">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MEMoL">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 静かな夜にやさしく遊ぶ。高齢の方にも読める大きさと、短い言葉
+   IDEA: JOLiL と同じ「光の玉」。ロゴの小文字 o に玉が宿り、ゲームの玉も同じ光（光の玉_デザイン指示書のとおり）
+   PICTURE: 奥行きのある夜空（瞬く星、流れる靄、周辺の減光）と、加算合成で光る玉・尾・粒子
+   COLOUR and TYPE: 地 #02060d、見出し #e8f6ff、本文 #bfe0f7、補助 #9cc4e2。ロゴは JOLiL と同じ 800 "Segoe UI"（無い端末は Open Sans 800）
+   LAYOUT: 一画面に一つのこと。大きな触れる場所 */
+:root{color-scheme:dark;--bg:#02060d;--h:#e8f6ff;--t:#bfe0f7;--s:#9cc4e2;--q:#6f93ad}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--h);overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  font:17px/1.6 "Yu Gothic UI","Meiryo","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif}
+canvas#fx{position:fixed;inset:0;width:100%;height:100%;display:block}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));z-index:2}
+.scr.on{display:flex}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{min-height:60px;min-width:200px;border-radius:30px;border:1px solid rgba(140,210,255,.45);background:rgba(20,50,90,.55);font-size:20px;font-weight:700;padding:0 30px;color:var(--h);box-shadow:0 0 24px rgba(79,195,255,.18)}
+.btn:active{transform:scale(.97)}.btn:focus-visible{outline:2px solid #bfe6ff;outline-offset:4px}
+.btn.ghost{background:transparent;border-color:rgba(140,210,255,.25);box-shadow:none;font-weight:400;font-size:17px;min-width:160px}
+.c-b{color:#8fd8ff}.c-r{color:#ff9a9a}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+
+<style>
+#home{justify-content:flex-end;padding-bottom:max(9vh,env(safe-area-inset-bottom))}
+#home .sub{color:var(--t);font-size:clamp(16px,3.6vw,20px);margin-bottom:28px;text-align:center}
+#home .btn{min-width:260px}
+#home .note{color:var(--q);font-size:13px;margin-top:22px;text-align:center}
+</style>
+<section class="scr on" id="home">
+  <div class="sub">光の玉と、すこし遊びましょう<br><span style="color:var(--s);font-size:.85em">2〜3分ほどです</span></div>
+  <div id="homeDaily" style="display:flex;flex-direction:column;gap:14px;align-items:center">
+    <button class="btn" id="start">今日の遊び</button>
+    <button class="btn ghost" id="toRec">わたしの記録</button>
+  </div>
+  <div id="homeJolil" style="display:none;flex-direction:column;gap:14px;align-items:center;text-align:center">
+    <div style="font-size:clamp(18px,4.4vw,22px);font-weight:700">今日の JOLiL の結果が届いています</div>
+    <button class="btn ghost" id="seeJolil">ふらつきの結果を見る</button>
+    <button class="btn" id="startFormal">つづけて、頭の測定へ</button>
+    <div style="color:var(--warn,#ffd08a);font-size:13px">試作のため、結果は見本です</div>
+  </div>
+  <div class="note">試作です。結果はこの端末の中だけに残り、どこにも送りません。点数の基準は仮のものです。</div>
+</section>
+
+<style>
+#guide{justify-content:center;text-align:center;gap:10px}
+#guide .step{color:var(--s);font-size:15px}
+#guide h2{margin:0;font-size:clamp(23px,5.6vw,34px);line-height:1.4;text-wrap:balance;max-width:760px}
+#guide .demo{display:flex;gap:clamp(40px,14vw,110px);margin:18px 0 26px;min-height:130px;align-items:flex-end}
+#guide .demo div{width:96px;text-align:center;font-size:17px;color:var(--t);padding-top:96px}
+</style>
+<section class="scr" id="guide">
+  <div class="step" id="gStep"></div>
+  <h2 id="gText"></h2>
+  <div class="demo" id="gDemo"></div>
+  <button class="btn" id="gGo">わかりました</button>
+</section>
+
+<style>
+#cue{display:flex;align-items:center;justify-content:center;gap:8px;font-size:clamp(18px,4.4vw,24px);font-weight:700;min-height:48px;padding:6px 20px;border-radius:24px;background:rgba(2,6,13,.55);z-index:3;pointer-events:none;transition:transform .25s}
+#cue.flash{transform:scale(1.12)}
+@media(max-width:600px){#cue{margin-top:52px;font-size:17px;padding:4px 14px}}   /* ケータイでは「やめる」の下に置く */
+#prog{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(60vw,360px);height:3px;background:rgba(140,210,255,.12);border-radius:2px;overflow:hidden;pointer-events:none}
+#prog b{display:block;height:100%;width:0;background:rgba(150,225,255,.6)}
+#count{position:fixed;inset:0;display:grid;place-items:center;font:800 clamp(90px,26vw,200px)/1 "Segoe UI","Open Sans",sans-serif;color:#eaf7ff;text-shadow:0 0 40px rgba(79,195,255,.7);pointer-events:none;opacity:0}
+</style>
+<section class="scr" id="play">
+  <button id="quit" style="position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));min-height:44px;border-radius:22px;border:1px solid rgba(140,210,255,.22);background:rgba(2,6,13,.5);padding:0 16px;font-size:15px;color:#9cc4e2;z-index:4">やめる</button>
+  <div id="cue"></div>
+  <div id="prog"><b id="progB"></b></div>
+  <div id="count"></div>
+</section>
+
+<style>
+#result{overflow-y:auto;justify-content:flex-start;gap:6px}
+#result>*{flex-shrink:0}
+#result h2{margin:8px 0 0;font-size:clamp(22px,5vw,30px)}
+#result .base{color:var(--s);font-size:14px;text-align:center}
+#radarBox{position:relative;width:min(96vw,70vh,600px);aspect-ratio:430/340;margin:4px 0}
+#radarBox svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.scores{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:min(560px,100%);text-align:center;transition:opacity .6s}
+.scores div{background:rgba(20,40,70,.45);border:1px solid rgba(140,210,255,.15);border-radius:14px;padding:8px 2px}
+.scores small{display:block;color:var(--s);font-size:12.5px;line-height:1.3}
+.scores b{font:800 clamp(20px,5vw,28px)/1.2 "Segoe UI","Open Sans",sans-serif;color:var(--h)}
+.legend{color:var(--s);font-size:13px;display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.legend i{display:inline-block;width:22px;height:0;border-top:2px solid rgba(150,225,255,.95);vertical-align:middle;margin-right:6px}
+.legend i.prev{border-top:2px dashed rgba(156,196,226,.7)}
+.acts{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}
+details.raw{width:min(560px,100%);color:var(--q);font-size:13px;margin-bottom:12px}
+details.raw summary{cursor:pointer;min-height:36px;line-height:36px}
+details.raw button{min-height:40px;border-radius:20px;border:1px solid rgba(140,210,255,.25);background:transparent;padding:0 16px;font-size:14px;color:var(--t)}
+@media(max-width:480px){.scores{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<style>
+#rec{overflow-y:auto;justify-content:flex-start;gap:14px}
+#rec>*{flex-shrink:0}
+#rec h2{margin:8px 0 0;font-size:clamp(22px,5vw,30px)}
+.card2{width:min(560px,100%);background:rgba(10,24,44,.5);border:1px solid rgba(140,210,255,.15);border-radius:20px;padding:14px 16px}
+.card2 h3{margin:0 0 4px;font-size:18px}
+.card2 p{margin:0;color:var(--t);font-size:15px}
+#skyBox{height:clamp(150px,26vh,230px);margin-top:8px;border-radius:14px;border:1px solid rgba(140,210,255,.1)}   /* 星は奥のキャンバスに描くので、ここは透かす */
+#usualBox{position:relative;width:100%;aspect-ratio:430/340}
+#usualBox svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.jrow{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(140,210,255,.1);padding:7px 0;font-size:15px;color:var(--t)}
+.jrow b{color:var(--h);white-space:nowrap}
+.mihon{display:inline-block;font-size:12px;color:#02060d;background:#ffd08a;border-radius:8px;padding:0 8px;margin-left:6px;vertical-align:middle}
+</style>
+<section class="scr" id="rec">
+  <h2>わたしの記録</h2>
+  <div class="card2" style="background:rgba(10,24,44,.12)"><h3>わたしの夜空</h3><p id="skyText"></p><div id="skyBox"></div></div>
+  <div class="card2"><h3>いつものわたし</h3><p id="usualText"></p><div id="usualBox"><svg id="usualRadar" viewBox="-215 -168 430 340"></svg></div></div>
+  <div class="card2" id="jolilCard"><h3>JOLiL（ふらつき）の結果</h3><p id="jolilText">JOLiL の測定の紙のQRを読むと、ここに結果が届きます。</p>
+    <div id="jolilRows"></div><div style="margin-top:10px"><button class="btn ghost" id="jolilDemo" style="min-height:44px;font-size:15px">見本を見る</button></div></div>
+  <div class="acts"><button class="btn ghost" id="recHome">はじめにもどる</button></div>
+</section>
+
+<section class="scr" id="result">
+  <h2>今日の光の結果</h2>
+  <div id="praise" style="color:#e8f6ff;font-size:clamp(17px,4vw,21px);text-align:center;min-height:1.6em;transition:opacity .6s;opacity:0"></div>
+  <div class="base">100 が基準です。外へ伸びるほど、その力がよく働いています（基準は仮）</div>
+  <div id="radarBox"><svg id="radar" viewBox="-215 -168 430 340" role="img" aria-label="五つの力のレーダーチャート"></svg></div>
+  <div class="legend" id="legend"></div>
+  <div class="scores" id="scores"></div>
+  <div class="acts"><button class="btn" id="again">もう一度</button><button class="btn ghost" id="toHome">はじめにもどる</button></div>
+  <details class="raw"><summary>記録の中身（試作の確かめ用）</summary>
+    <p id="rawInfo"></p><button id="copyRaw">記録を写す（クリップボードへ）</button> <span id="copyMsg"></span></details>
+</section>
+
+<script>
+{
+// ================= 下ごしらえ =================
+const $=id=>document.getElementById(id);
+const cv=$('fx'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);makeSky();}
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)), rnd=(a,b)=>a+Math.random()*(b-a);
+const easeInBack=t=>2.70158*t*t*t-1.70158*t*t;
+const lerp3=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const store={get(k,d){try{const v=localStorage.getItem('memol-'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('memol-'+k,JSON.stringify(v));}catch(e){}}};
+const uuid=()=>{try{return crypto.randomUUID();}catch(e){return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});}};
+
+let ac=null;   // やさしい音（最初の「はじめる」で鳴らせるようになる）
+function tone(f=660,ms=160,vol=.16,type='sine',at=0){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+    const o=ac.createOscillator(),g=ac.createGain(),t=Math.max(ac.currentTime,at);o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+ms/1000+.05);}catch(e){}
+}
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=1;speechSynthesis.speak(u);}catch(e){}}
+const SCALE=[523,587,659,784,880,988,1047];
+
+// ================= 夜空（色は JOLiL のまま、奥行きを足す）=================
+// 靄は1/4の大きさで一度だけ描いておき、毎こまはゆっくり動かして貼るだけ
+let sky=null;
+const stars=Array.from({length:110},()=>({x:Math.random(),y:Math.random(),r:rnd(.35,1.25),p:rnd(0,6.3),s:rnd(.4,1.4)}));
+function makeSky(){
+  const w=Math.max(64,Math.ceil(W/4)),h=Math.max(64,Math.ceil(H/4));
+  sky=document.createElement('canvas');sky.width=w*1.3;sky.height=h*1.3;const g=sky.getContext('2d');
+  const blobs=[[.25,.3,.55,[30,80,170],.10],[.75,.6,.6,[20,60,140],.09],[.5,.85,.5,[40,70,160],.06],[.85,.15,.4,[50,100,190],.05]];
+  for(const [x,y,rr,c,a] of blobs){const R=rr*Math.max(sky.width,sky.height),gg=g.createRadialGradient(x*sky.width,y*sky.height,0,x*sky.width,y*sky.height,R);
+    gg.addColorStop(0,`rgba(${c},${a})`);gg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gg;g.fillRect(0,0,sky.width,sky.height);}
+}
+addEventListener('resize',resize);resize();
+function drawSky(t,lightAt){
+  ctx.globalCompositeOperation='source-over';ctx.fillStyle='#02060d';ctx.fillRect(0,0,W,H);
+  const ox=Math.sin(t*.025)*W*.06-W*.15,oy=Math.cos(t*.02)*H*.05-H*.15;
+  ctx.drawImage(sky,ox,oy,W*1.3,H*1.3);
+  // 部屋の明かり（JOLiL と同じ）
+  const room=ctx.createRadialGradient(lightAt.x,lightAt.y,0,lightAt.x,lightAt.y,Math.max(W,H)*.6);
+  room.addColorStop(0,'rgba(40,120,210,.22)');room.addColorStop(.35,'rgba(20,60,120,.08)');room.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=room;ctx.fillRect(0,0,W,H);
+  for(const s of stars){ctx.globalAlpha=.18+.32*(.5+.5*Math.sin(t*s.s+s.p));ctx.fillStyle='#bcd6ff';ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,Math.PI*2);ctx.fill();}
+  ctx.globalAlpha=1;
+}
+function drawVignette(){
+  const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.hypot(W,H)*.6);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,6,.55)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+}
+
+// ================= 光の玉（JOLiL と同じ。光の玉_デザイン指示書 4・5・7。白は MEMoL で足した色）=================
+const PAL={
+  white:{c10:[245,248,255],c25:[205,220,245],c60:[120,140,190],t1:[150,170,215],t2:[235,242,255]},
+  blue: {c10:[190,240,255],c25:[79,195,255], c60:[30,110,220], t1:[40,140,255], t2:[150,225,255]},
+  red:  {c10:[255,205,205],c25:[255,90,90],  c60:[200,30,40],  t1:[255,60,60],  t2:[255,175,175]},
+};
+function pal(from,to,k){const a=PAL[from],b=PAL[to];const o={};for(const key in a)o[key]=lerp3(a[key],b[key],k).join(',');return o;}
+function drawOrb(x,y,r,a,p){
+  if(a<=0)return;
+  ctx.globalCompositeOperation='lighter';ctx.globalAlpha=a;
+  const R=r*5.5,g=ctx.createRadialGradient(x,y,0,x,y,R);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.1,`rgba(${p.c10},.95)`);g.addColorStop(.25,`rgba(${p.c25},.45)`);g.addColorStop(.6,`rgba(${p.c60},.12)`);g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,R,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,r*.45,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+}
+function drawTrail(tr,r,p,fade=1){
+  ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+  for(let i=1;i<tr.length;i++){const a=i/tr.length,q0=tr[i-1],q=tr[i];
+    ctx.beginPath();ctx.moveTo(q0.x,q0.y);ctx.lineTo(q.x,q.y);
+    ctx.strokeStyle=`rgba(${p.t1},${a*a*.35*fade})`;ctx.lineWidth=r*(.4+a*1.6);ctx.stroke();
+    ctx.strokeStyle=`rgba(${p.t2},${a*a*.7*fade})`;ctx.lineWidth=1+a*r*.35;ctx.stroke();}
+  ctx.globalCompositeOperation='source-over';
+}
+let parts=[];
+function burst(x,y,p,n=24){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=rnd(60,230);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,r:rnd(1.3,3.2),c:p.t2});}}
+function drawParts(dt){
+  ctx.globalCompositeOperation='lighter';
+  parts=parts.filter(q=>(q.life-=dt*1.1)>0);
+  for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=1-dt*2.4;q.vy*=1-dt*2.4;
+    ctx.globalAlpha=q.life;ctx.fillStyle=`rgb(${q.c})`;ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();}
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+}
+
+// ================= ロゴ「MEMoL」：小文字 o に光の玉が宿る =================
+const LOGO_FONT=fs=>`800 ${fs}px "Segoe UI","Open Sans","Arial Rounded MT Bold",Arial,sans-serif`;
+const logo={s:1,a:1,orb:{x:0,y:0,vx:0,vy:0,ready:false},trail:[]};
+function logoM(){
+  const fs=Math.min(W*.2,H*.28,220);ctx.font=LOGO_FONT(fs);
+  const wMEM=ctx.measureText('MEM').width,wo=ctx.measureText('o').width,wL=ctx.measureText('L').width;
+  const xh=ctx.measureText('x').actualBoundingBoxAscent||fs*.54;
+  const x0=W/2-(wMEM+wo+wL)/2,base=H*.38+fs*.36;
+  return {fs,wMEM,wo,x0,base,r:Math.max(6,(xh/2)/1.375),ox:x0+wMEM+wo/2,oy:base-xh/2,cx:W/2,cy:base-fs*.36};
+}
+function drawLogo(m,t,dt){
+  if(logo.a<=.01||logo.s<=.01)return;
+  ctx.save();ctx.globalAlpha=clamp(logo.a);ctx.translate(m.cx,m.cy);ctx.scale(logo.s,logo.s);ctx.translate(-m.cx,-m.cy);
+  ctx.font=LOGO_FONT(m.fs);ctx.textBaseline='alphabetic';ctx.fillStyle='#e6f3ff';ctx.shadowColor='rgba(79,195,255,.45)';ctx.shadowBlur=m.fs*.12;
+  ctx.fillText('MEM',m.x0,m.base);ctx.fillText('L',m.x0+m.wMEM+m.wo,m.base);ctx.restore();
+  const o=logo.orb,tx=m.ox+Math.sin(t*.9)*m.r*.25,ty=m.oy+Math.cos(t*1.3)*m.r*.2;
+  if(!o.ready){o.x=tx;o.y=ty;o.ready=true;}
+  o.vx+=(26*(tx-o.x)-6.5*o.vx)*dt;o.vy+=(26*(ty-o.y)-6.5*o.vy)*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;   // ばねとブレーキ（見た目だけ）
+  const sx=m.cx+(o.x-m.cx)*logo.s,sy=m.cy+(o.y-m.cy)*logo.s;
+  logo.trail.push({x:sx,y:sy});if(logo.trail.length>40)logo.trail.shift();
+  const p=pal('blue','blue',0);drawTrail(logo.trail,m.r*logo.s,p,logo.a);drawOrb(sx,sy,m.r*logo.s,clamp(logo.a),p);
+}
+
+// ================= ゲームの決まり =================
+// ① 白い光にすぐ触れる
+// ② 白は「すぐ触れて」の合図。多くは「触れる色」に染まり、ときどき触れる前に「触れない色」に染まる → 手を止める
+//    染まるまでの遅れは、その人に合わせて動かす（止められたら遅く＝難しく、止められなければ早く＝易しく）
+// ③ ②のまま、ルール（どちらの色に触れるか）が不意に何度か入れ替わる
+const GAME_VERSION='0.4.0', SCORING_VERSION='0.4.0-仮';
+// 12-17 若「早い時点で難しい。あきらめる人が多い。簡単なところから、だんだん難しく」
+// → 難しさは「時間の流れ」で全員同じように上がる（成績で段を飛ばさない）。止める遅れだけは人に合わせて動く
+// 止める遅れ：止められたら +30ms（難しく）、止め損なったら -70ms（易しく）→ およそ7割止められるところに落ち着く
+// 12-17 若「若者向け。難しいとあきらめる人がいる」→ 土台は80代でも「かんたんやん」と始められる速さ。
+//   上手な人ほど自然に速く、しくじりが続けばすぐ易しく戻る（上にも下にも動く）。どちらもおよそ8割うまくいくところに落ち着く
+// 止める遅れ：止められたら +20ms、止め損なったら -80ms → 約8割止められる
+const STOP_RATIO=.25, SSD0=600, SSD_UP=20, SSD_DOWN=80, SSD_MIN=50, SSD_MAX=1100;
+// 玉の出ている時間（ペース）：触れられたら -40ms、逃したら +160ms → 約8割触れられる。上限・下限つき
+const PACE0=3000, PACE_DOWN=40, PACE_UP=160, PACE_MIN=900, PACE_MAX=3600;
+const GO_LIFE=1600, STOP_HOLD=1000;
+// 段の中での進み具合 0→1 に応じて、玉の出ている時間と同時に出る数を変える
+// 時間の流れで全員同じに変わるもの：同時に出る玉の数（段の何割から二つになるか）と、②のはじめの赤の少なさ
+const RAMP={A:{two:.55},B:{two:.6,easyStop:.12},C:{two:.45}};
+const PHASES=[
+  {key:'A',sec:20,kind:'simple',step:'1 / 3',text:'白い光が出たら、すぐに触れてください',demo:[['white','white','触れる']]},
+  {key:'B',sec:45,kind:'stop',  step:'2 / 3',text:'白い光に、すぐ触れてください。<br>ただし<span class="c-r">赤</span>に変わったら、触れないでください',demo:[['white','blue','触れる'],['white','red','触れない']]},
+  {key:'C',sec:45,kind:'switch',step:'3 / 3',text:'これから、ルールが<b>入れ替わる</b>ことがあります。<br>上の言葉と、画面の縁の色を見ていてください',demo:[['white','blue','<span class="c-b">青</span>を押す'],['white','red','<span class="c-r">赤</span>を押す']]},
+];
+let scene='home',run=null,pi=0,ph=null;
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));scene=id;}
+function newRun(){
+  const now=new Date();
+  return {schema:1,app:'ME',game:'hikari',gameVersion:GAME_VERSION,scoringVersion:SCORING_VERSION,
+    id:uuid(),startedAt:now.toISOString(),tzOffsetMin:-now.getTimezoneOffset(),mode:'daily',
+    device:{ua:navigator.userAgent,dpr:devicePixelRatio||1,screenW:screen.width,screenH:screen.height,viewportW:W,viewportH:H,orientation:W>=H?'landscape':'portrait',pointerTypes:[]},
+    settings:{ramp:RAMP,pace:{start:PACE0,down:PACE_DOWN,up:PACE_UP,min:PACE_MIN,max:PACE_MAX},stopRatio:STOP_RATIO,ssdStart:SSD0,ssdUp:SSD_UP,ssdDown:SSD_DOWN,ssdMin:SSD_MIN,ssdMax:SSD_MAX,goLifeMs:GO_LIFE,stopHoldMs:STOP_HOLD},
+    t0:performance.now(),phases:[],events:[],ssd:SSD0,pace:PACE0,nextId:1};
+}
+const ms=now=>Math.round((now-run.t0)*10)/10;   // 記録の時刻：始めてからのミリ秒
+
+// ---- 段の説明（ルールが変わる段の前に、合図と理解の確かめ）----
+function guide(i){
+  pi=i;const p=PHASES[i];show('guide');
+  $('gStep').textContent=p.step;$('gText').innerHTML=p.text;
+  $('gDemo').innerHTML=p.demo.map(([a,b,l])=>`<div data-a="${a}" data-b="${b}">${l}</div>`).join('');
+  if(i>0)tone(784,140);
+}
+$('gGo').addEventListener('click',()=>countdown());
+function ruleHtml(go){const st=go==='blue'?'red':'blue',n=c=>c==='blue'?'<span class="c-b">青</span>':'<span class="c-r">赤</span>';return `${n(go)}を押して　／　${n(st)}は押さないで`;}
+function countdown(){
+  show('play');const p=PHASES[pi];
+  $('cue').innerHTML=p.kind==='simple'?'白い光に触れる':ruleHtml('blue');
+  $('progB').style.width='0';
+  const el=$('count');let n=3;
+  const tick=()=>{
+    if(scene!=='play')return;
+    el.textContent=n>0?n:'';el.style.transition='none';el.style.opacity=1;el.style.transform='scale(.4)';
+    requestAnimationFrame(()=>{el.style.transition='transform .35s cubic-bezier(.3,1.6,.5,1),opacity .6s .35s';el.style.transform='scale(1)';el.style.opacity=0;});
+    if(n>0){tone(660,150);n--;setTimeout(tick,1000);}else{tone(990,320);startPhase();}
+  };
+  tick();
+}
+
+// ---- 一段を遊ぶ ----
+function startPhase(){
+  const p=PHASES[pi],now=performance.now();
+  ph={p,start:now,end:now+p.sec*1000,next:now+400,live:[],go:'blue',nextSwitch:p.kind==='switch'?now+rnd(10000,13000):Infinity,calmUntil:0,edge:null};
+  run.phases.push({key:p.key,kind:p.kind,plannedSec:p.sec,startMs:ms(now),endMs:null});
+  run.events.push({t:ms(now),type:'phaseStart',phase:p.key,kind:p.kind,go:p.kind==='simple'?'white':ph.go});
+}
+function orbSize(){return clamp(Math.min(W,H)*.034,14,26);}   // 指で触れやすい大きさ
+function switchRule(now){
+  ph.go=ph.go==='blue'?'red':'blue';
+  run.events.push({t:ms(now),type:'ruleSwitch',phase:ph.p.key,go:ph.go});
+  $('cue').innerHTML=ruleHtml(ph.go);$('cue').classList.add('flash');setTimeout(()=>$('cue').classList.remove('flash'),300);
+  ph.edge={t0:now,color:ph.go};tone(ph.go==='blue'?880:660,180);setTimeout(()=>tone(ph.go==='blue'?1175:880,220),160);
+  say(ph.go==='blue'?'青を押して':'赤を押して');
+  ph.nextSwitch=now+rnd(11000,16000);ph.calmUntil=now+2500;   // 切り替えの直後2.5秒は、玉を一つずつにする
+}
+function spawn(now){
+  const p=ph.p,r=orbSize(),R=r*5.5,top=84,pad=Math.max(R*.6,r*3);
+  for(let k=0;k<25;k++){
+    const x=rnd(pad,W-pad),y=rnd(top+pad,H-pad-20);
+    if(ph.live.some(o=>Math.hypot(o.x-x,o.y-y)<R*1.5))continue;
+    const a=Math.random()*Math.PI*2,v=rnd(8,20);
+    const o={id:run.nextId++,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r,born:now,trail:[],dead:false,from:'white',to:'white',changeAt:Infinity,trial:'go'};
+    const prog=clamp((now-ph.start)/(p.sec*1000)),rp=RAMP[p.key],baseLife=run.pace;
+    if(p.kind==='simple'){o.life=baseLife;}
+    else{
+      const stop=Math.random()<(rp.easyStop&&prog<.3?rp.easyStop:STOP_RATIO),st=ph.go==='blue'?'red':'blue';
+      o.trial=stop?'stop':'go';o.to=stop?st:ph.go;o.goAtBirth=ph.go;
+      // 「触れる色」に染まる時刻も、いまの遅れのまわりに散らす（染まる時刻から、止める玉かどうかを当てられないように）
+      const d=stop?run.ssd:clamp(run.ssd+rnd(-120,120),SSD_MIN,SSD_MAX);
+      o.ssd=stop?run.ssd:null;o.changeAt=now+d;o.life=stop?d+STOP_HOLD:Math.max(baseLife,d+700);
+    }
+    ph.live.push(o);
+    run.events.push({t:ms(now),type:'spawn',phase:p.key,id:o.id,trial:o.trial,to:o.to,changeAtMs:isFinite(o.changeAt)?ms(o.changeAt):null,ssdMs:o.ssd,
+      go:p.kind==='simple'?'white':ph.go,x:+(x/W).toFixed(4),y:+(y/H).toFixed(4),r:+(r/Math.min(W,H)).toFixed(4),lifeMs:Math.round(o.life)});
+    return;
+  }
+}
+function pace(ok,now){   // ペース：触れられたら少し速く、逃したらすぐゆっくり
+  const before=run.pace;run.pace=clamp(run.pace+(ok?-PACE_DOWN:PACE_UP),PACE_MIN,PACE_MAX);
+  run.events.push({t:ms(now),type:'pace',phase:ph.p.key,ok,paceMs:before,nextPaceMs:run.pace});
+}
+function stair(o,ok,now){   // 止める玉の結果で、遅れを動かす（止められた→遅く、止められなかった→早く）
+  if(o.goAtBirth!==ph.go)return;   // 玉の一生の途中でルールが変わったものは数えない
+  const before=run.ssd;run.ssd=clamp(run.ssd+(ok?SSD_UP:-SSD_DOWN),SSD_MIN,SSD_MAX);
+  run.events.push({t:ms(now),type:'stopResult',phase:ph.p.key,id:o.id,ok,ssdMs:before,nextSsdMs:run.ssd});
+}
+function phaseUpdate(now,dt){
+  if(!ph)return;
+  $('progB').style.width=(100*clamp((now-ph.start)/(ph.p.sec*1000)))+'%';
+  if(now>=ph.nextSwitch&&now<ph.end-3000)switchRule(now);
+  if(now<ph.end&&now>=ph.next){
+    const prog=clamp((now-ph.start)/(ph.p.sec*1000)),maxOn=(prog>=RAMP[ph.p.key].two&&now>=ph.calmUntil)?2:1;   // はじめは一つずつ、だんだん二つ
+    if(ph.live.length<maxOn)spawn(now);
+    ph.next=now+rnd(650,1150);
+  }
+  for(const o of ph.live){
+    o.x+=o.vx*dt;o.y+=o.vy*dt;o.trail.push({x:o.x,y:o.y});if(o.trail.length>26)o.trail.shift();
+    if(!o.logged&&now>=o.changeAt){o.logged=true;run.events.push({t:ms(now),type:'colorChange',phase:ph.p.key,id:o.id,to:o.to});}
+    if(now-o.born>o.life&&!o.dead){
+      o.dead=true;
+      run.events.push({t:ms(now),type:'expire',phase:ph.p.key,id:o.id,trial:o.trial,to:o.to});
+      if(o.trial==='stop')stair(o,true,now);
+      else if(ph.p.kind==='simple'||o.goAtBirth===ph.go)pace(false,now);   // 触れるべき玉を逃した → 玉をゆっくりに
+    }
+  }
+  ph.live=ph.live.filter(o=>!o.dead);
+  if(now>=ph.end&&ph.live.length===0)endPhase();
+}
+function orbPal(o,now){const k=isFinite(o.changeAt)?clamp((now-o.changeAt)/150):0;return pal(o.from,o.to,k);}
+function phaseDraw(now){
+  if(!ph)return;
+  for(const o of ph.live){
+    const age=now-o.born,a=clamp(age/200)*clamp((o.life-age)/320),p=orbPal(o,now);
+    drawTrail(o.trail,o.r,p,a);drawOrb(o.x,o.y,o.r*(.5+.5*clamp(age/200)),a,p);
+  }
+  if(ph.edge){   // ルールが変わった合図：画面の縁が、新しく押す色にふわっと光る
+    const k=(now-ph.edge.t0)/1400;
+    if(k>=1)ph.edge=null;else{
+      const c=ph.edge.color==='blue'?'79,195,255':'255,90,90',a=Math.sin(Math.PI*k)*.55;
+      const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.hypot(W,H)*.55);
+      g.addColorStop(0,`rgba(${c},0)`);g.addColorStop(1,`rgba(${c},${a})`);ctx.globalCompositeOperation='lighter';ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='source-over';
+    }
+  }
+}
+// 触れたとき：時刻は指が触れたその瞬間（e.timeStamp）。玉の動きからは取らない
+$('play').addEventListener('pointerdown',e=>{
+  if(!ph||!run)return;
+  const pt=e.pointerType||'unknown';if(!run.device.pointerTypes.includes(pt))run.device.pointerTypes.push(pt);
+  const tAbs=e.timeStamp&&e.timeStamp>run.t0?e.timeStamp:performance.now();
+  let hit=null,bd=1e9;
+  for(const o of ph.live){const d=Math.hypot(o.x-e.clientX,o.y-e.clientY),hr=Math.max(o.r*2.4,26);if(d<hr&&d<bd){bd=d;hit=o;}}
+  const ev={t:ms(tAbs),type:'tap',phase:ph.p.key,x:+(e.clientX/W).toFixed(4),y:+(e.clientY/H).toFixed(4),pointer:pt};
+  if(!hit){ev.hit=null;run.events.push(ev);return;}
+  const colored=tAbs>=hit.changeAt, shown=colored?hit.to:'white';
+  // 正しいか：白のうちに触れた → 触れてよい（白は「すぐ触れて」）。色が出たあと → いまのルールの「押す色」なら正しい
+  const correct=ph.p.kind==='simple'?true:(!colored?true:shown===ph.go);
+  Object.assign(ev,{hit:hit.id,trial:hit.trial,shown,go:ph.p.kind==='simple'?'white':ph.go,correct,early:!colored&&hit.trial==='stop',rtMs:Math.round(tAbs-hit.born)});
+  run.events.push(ev);
+  hit.dead=true;ph.live=ph.live.filter(o=>o!==hit);
+  if(hit.trial==='stop')stair(hit,false,performance.now());
+  else if(correct)pace(true,performance.now());   // 止める玉に触れた（白のうちでも）→ 止められなかった
+  const p=orbPal(hit,performance.now());
+  if(correct){burst(hit.x,hit.y,p);tone(SCALE[Math.floor(Math.random()*SCALE.length)],170);}
+  else{burst(hit.x,hit.y,p,8);tone(247,220,.1,'triangle');}   // 誤りは控えめに（焦らせない）
+});
+function endPhase(){
+  const now=performance.now();run.events.push({t:ms(now),type:'phaseEnd',phase:ph.p.key});run.phases[run.phases.length-1].endMs=ms(now);
+  ph=null;if(pi<PHASES.length-1)setTimeout(()=>guide(pi+1),700);else setTimeout(finish,700);
+}
+
+// ================= 五つの力の点数（仮） =================
+// 100＝基準。外へ伸びるほどよく働いている。0〜200
+// ※ 基準の値（BASE）は、比べる元のデータがまだ無いための仮の値。実測から決め直したら SCORING_VERSION を上げる
+const BASE={simpleRt:650,goRt:850,ssrt:300,pace:1800,switchRatio:.75};
+const AXES=[['quick','瞬発力'],['speed','処理速度'],['judge','判断力'],['inhibit','抑制力'],['switch','切り替え力']];
+function median(a){if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;}
+function scoreAll(){
+  const E=run.events,of=(k,t)=>E.filter(e=>e.phase===k&&e.type===t);
+  const tapsA=of('A','tap').filter(e=>e.hit!=null);
+  const simpleRt=median(tapsA.map(e=>e.rtMs));
+  const goTapsB=of('B','tap').filter(e=>e.hit!=null&&e.trial==='go'&&e.correct);
+  const goRt=median(goTapsB.map(e=>e.rtMs));
+  const stopsB=of('B','stopResult'),ssdMean=stopsB.length?stopsB.reduce((a,e)=>a+e.ssdMs,0)/stopsB.length:null;
+  // 止める速さ（積分法）：止め損なった割合 p に当たる「触れる速さ」の分布の位置から、遅れの平均を引く
+  //   止められる割合を5割に固定しない作りなので、中央値から引く簡易法ではなくこちらを使う
+  const failP=stopsB.length?stopsB.filter(e=>!e.ok).length/stopsB.length:null;
+  const goSorted=goTapsB.map(e=>e.rtMs).sort((a,b)=>a-b);
+  const nth=goSorted.length&&failP!=null?goSorted[Math.min(goSorted.length-1,Math.max(0,Math.round(failP*goSorted.length)-1))]:null;
+  const ssrt=nth!=null&&ssdMean!=null&&stopsB.length>=4&&failP>0&&failP<1?nth-ssdMean:null;
+  const goSp=['B','C'].flatMap(k=>of(k,'spawn').filter(e=>e.trial==='go'));
+  const goHit=['B','C'].flatMap(k=>of(k,'tap').filter(e=>e.hit!=null&&e.trial==='go'&&e.correct));
+  const wrongGo=['B','C'].flatMap(k=>of(k,'tap').filter(e=>e.hit!=null&&e.trial==='go'&&!e.correct));
+  const omit=goSp.length?1-goHit.length/goSp.length:null;
+  const paceEv=['B','C'].flatMap(k=>of(k,'pace')),tail=paceEv.slice(Math.floor(paceEv.length/2));
+  const paceEnd=tail.length>=4?tail.reduce((a,e)=>a+e.nextPaceMs,0)/tail.length:null;
+  // 切り替え力：③で、ルールが変わった直後3秒の出来と、それ以外の出来を比べる
+  const sw=of('C','ruleSwitch').map(e=>e.t),inWin=t=>sw.some(s=>t>=s&&t<s+3000);
+  const tapsC=of('C','tap').filter(e=>e.hit!=null),goC=of('C','spawn').filter(e=>e.trial==='go');
+  const perf=(taps,sp)=>{const ok=taps.filter(e=>e.correct&&e.trial==='go'),bad=taps.filter(e=>!e.correct||e.trial==='stop');
+    const rt=median(ok.map(e=>e.rtMs));if(!sp.length||!rt)return null;return (ok.length/sp.length)*(1-bad.length/Math.max(1,taps.length))/rt;};
+  const pAfter=perf(tapsC.filter(e=>inWin(e.t)),goC.filter(e=>inWin(e.t))),pSteady=perf(tapsC.filter(e=>!inWin(e.t)),goC.filter(e=>!inWin(e.t)));
+  const sc=v=>v==null||!isFinite(v)?null:Math.round(clamp(v,0,200));
+  const scores={
+    quick:sc(simpleRt?100*BASE.simpleRt/simpleRt:null),                    // 瞬発力：①で白い光に触れるまでの速さ
+    speed:sc(goRt?100*BASE.goRt/goRt:null),                                // 処理速度：②で「触れる」玉に触れるまでの速さ
+    judge:sc(paceEnd?100*BASE.pace/paceEnd:null),                         // 判断力：見分けて触れられた玉の短さ（②③の後半のペース）
+    inhibit:sc(ssrt&&ssrt>0?100*BASE.ssrt/ssrt:null),                      // 抑制力：出かかった手を止める速さ
+    switch:sc(pAfter&&pSteady?100*(pAfter/pSteady)/BASE.switchRatio:null), // 切り替え力：ルールが変わった直後も出来を保てたか
+  };
+  return {scores,raw:{simpleRtMs:simpleRt,goRtMs:goRt,ssdMeanMs:ssdMean,ssrtMs:ssrt,stopTrials:stopsB.length,paceEndMs:paceEnd,
+    stopSuccessRate:stopsB.length?stopsB.filter(e=>e.ok).length/stopsB.length:null,omissionRate:omit,wrongColorTaps:wrongGo.length,switches:sw.length,perfAfterSwitch:pAfter,perfSteady:pSteady},base:{...BASE}};
+}
+
+// ================= 結果：レーダーはうねってから形になる =================
+let radarAnim=null;
+// ---------- いつものわたし：同じ点数の版で、直近5回の平均（3回たまってから。はじめの数回は慣れで上がるため） ----------
+function usualOf(hist){
+  const h=hist.filter(e=>e.scoringVersion===SCORING_VERSION).slice(-5);
+  if(h.length<3)return null;
+  const u={};AXES.forEach(([k])=>{const v=h.map(e=>e.scores[k]).filter(x=>x!=null);u[k]=v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null;});
+  return {scores:u,n:h.length};
+}
+// ---------- JOLiL の結果の見本（試作。サーバーができたら、紙のQRを鍵に本物を取ってくる） ----------
+const JOLIL_DEMO={mihon:true,date:'見本',rows:[['開眼60秒 総軌跡長','329 mm'],['閉眼60秒 総軌跡長','305 mm'],['開眼 外周面積','282 mm²'],['閉眼 外周面積','153 mm²'],['ロンベルグ率（軌跡長）','93 %'],['安静時平均重心','前後 −7.8 mm　左右 +10.0 mm']]};
+function showJolil(){
+  $('jolilText').innerHTML='ふらつきの結果<span class="mihon">見本</span>';
+  $('jolilRows').innerHTML=JOLIL_DEMO.rows.map(([k,v])=>`<div class="jrow"><span>${k}</span><b>${v}</b></div>`).join('');
+}
+function openRec(){
+  show('rec');
+  const hist=store.get('history',[]);
+  const days=[...new Set(hist.map(e=>new Date(e.at).toLocaleDateString('ja-JP')))];
+  $('skyText').textContent=days.length?`これまでに ${days.length} 日、光を灯しました。遊んだ日ごとに、星が一つ増えていきます。`:'遊んだ日ごとに、ここに星が一つずつ灯ります。';
+  recSky=days.map((d,i)=>{let h=2166136261;for(const c of d){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}h^=h>>>13;h=Math.imul(h,2246822507)>>>0;h^=h>>>16;   // 日付から星の場所を決める（毎回同じ場所に灯る）
+    return {x:.08+.84*((h&1023)/1023),y:.12+.76*(((h>>>10)&1023)/1023),today:i===days.length-1};});
+  const u=usualOf(hist),last=hist.length?hist[hist.length-1]:null;
+  if(u&&last){$('usualText').textContent=`直近 ${u.n} 回の平均を「いつものわたし」として、淡く重ねています。人と比べず、いつもの自分と比べます。`;
+    drawRadarTo('usualRadar',last.scores,{scores:u.scores},1);}
+  else{$('usualText').textContent=`3回遊ぶと、「いつものわたし」が見えるようになります（いま ${hist.filter(e=>e.scoringVersion===SCORING_VERSION).length} 回）。`;$('usualRadar').innerHTML='';}
+}
+let recSky=[];
+function finish(){
+  const r=scoreAll();run.result=r;run.endedAt=new Date().toISOString();
+  const hist=store.get('history',[]);const prev=hist.length?hist[hist.length-1]:null;
+  const usual=usualOf(hist);   // 今日の分を足す前の「いつものわたし」
+  hist.push({at:run.startedAt,scores:r.scores,scoringVersion:SCORING_VERSION,mode:run.mode});store.set('history',hist.slice(-60));
+  store.set('lastRun',run);   // 生データは端末の中だけ（日常の遊びはどこにも送らない）
+  showResult(r.scores,usual?{scores:usual.scores,label:'いつものわたし',usual:true}:(prev&&prev.scoringVersion===SCORING_VERSION?{scores:prev.scores,label:`前回（${new Date(prev.at).toLocaleDateString('ja-JP')}）`}:null));
+}
+function showResult(s,prev){
+  show('result');
+  $('scores').innerHTML=AXES.map(([k,l])=>`<div><small>${l}</small><b>${s[k]??'—'}</b></div>`).join('');$('scores').style.opacity=0;
+  $('legend').innerHTML='<span><i></i>今日</span>'+(prev?`<span><i class="prev"></i>${prev.label}</span>`:'');
+  $('rawInfo').textContent=`記録番号 ${run.id.slice(0,8)}　出来事 ${run.events.length} 件　遊びの版 ${GAME_VERSION}　点数の版 ${SCORING_VERSION}`;$('copyMsg').textContent='';
+  // できたことの方を先に見せる（点数が低めでも、いちばん光った力をほめる）
+  const best=AXES.filter(([k])=>s[k]!=null).sort((a,b)=>s[b[0]]-s[a[0]])[0];
+  // いつものわたしと比べられるときは、いつもより光った力を先に言う。下がった力は責めない
+  let msg=best?`今日は「${best[1]}」が、いちばんよく光りました`:'おつかれさまでした';
+  if(prev&&prev.usual){const up=AXES.filter(([k])=>s[k]!=null&&prev.scores[k]!=null&&s[k]-prev.scores[k]>=15);
+    const down=AXES.filter(([k])=>s[k]!=null&&prev.scores[k]!=null&&prev.scores[k]-s[k]>=15);
+    msg=up.length?`今日は「${up[0][1]}」が、いつもより光りました`:down.length>=3?'今日は少しお疲れかもしれませんね。ゆっくり休みましょう':'いつものあなたです';}
+  $('praise').textContent=msg;$('praise').style.opacity=0;
+  radarAnim={t0:performance.now(),s,prev:prev,ph:AXES.map(()=>rnd(0,6.3)),done:false};
+  tone(523,300,.08);
+}
+function radarStep(now){
+  if(!radarAnim)return;
+  const A=radarAnim,t=(now-A.t0)/1000,D=2.4;
+  const settle=clamp(t/D);
+  const cur={};AXES.forEach(([k],i)=>{const tg=A.s[k]??0,grow=1-Math.exp(-3.2*t),wob=70*Math.exp(-1.8*t)*Math.sin(6.5*t+A.ph[i])*(1-settle);
+    cur[k]=clamp(tg*grow+wob,0,200);});
+  drawRadarTo('radar',t>=D?A.s:cur,A.prev,t>=D?1:Math.min(1,t/D));
+  if(t>=D&&!A.done){A.done=true;$('scores').style.opacity=1;$('praise').style.opacity=1;[1047,1319,1568].forEach((f,i)=>tone(f,200,.14,'sine',(ac?ac.currentTime:0)+i*.12));}
+}
+function drawRadarTo(svgId,s,prev,k){
+  const R=120,ang=i=>-Math.PI/2+i*2*Math.PI/5,pt=(v,i)=>[Math.cos(ang(i))*R*v/200,Math.sin(ang(i))*R*v/200];
+  const ring=v=>AXES.map((_,i)=>pt(v,i).map(n=>n.toFixed(1)).join(',')).join(' ');
+  const poly=sc=>AXES.map(([key],i)=>pt(sc[key]??0,i).map(n=>n.toFixed(1)).join(',')).join(' ');
+  let h='<defs><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>';
+  [50,150,200].forEach(v=>h+=`<polygon points="${ring(v)}" fill="none" stroke="rgba(140,210,255,.13)" stroke-width="1"/>`);
+  h+=`<polygon points="${ring(100)}" fill="rgba(79,195,255,.05)" stroke="rgba(190,240,255,${.3+.3*k})" stroke-width="1.6"/>`;
+  AXES.forEach((_,i)=>{const [x,y]=pt(200,i);h+=`<line x1="0" y1="0" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(140,210,255,.12)"/>`;});
+  const [bx,by]=pt(100,0);h+=`<text x="${bx+6}" y="${by-4}" font-size="9" fill="#9cc4e2">100</text>`;
+  if(prev&&k>=1)h+=`<polygon points="${poly(prev.scores)}" fill="rgba(156,196,226,.10)" stroke="rgba(156,196,226,.7)" stroke-width="1.4" stroke-dasharray="5 4"/>`;
+  h+=`<polygon points="${poly(s)}" fill="rgba(79,195,255,.28)" stroke="rgba(150,225,255,.95)" stroke-width="2" filter="url(#gl)"/>`;
+  h+=`<polygon points="${poly(s)}" fill="rgba(79,195,255,.18)" stroke="rgba(220,245,255,.95)" stroke-width="1.6"/>`;
+  AXES.forEach(([key,l],i)=>{const [x,y]=pt(s[key]??0,i);h+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="#fff"/>`;
+    const [lx,ly]=pt(236,i),anc=Math.abs(lx)<8?'middle':lx>0?'start':'end';
+    h+=`<text x="${lx.toFixed(1)}" y="${(ly+4).toFixed(1)}" text-anchor="${anc}" font-size="12.5" font-weight="700" fill="#e8f6ff">${l}</text>`;});
+  $(svgId).innerHTML=h;
+}
+$('copyRaw').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(JSON.stringify(run));$('copyMsg').textContent='写しました';}catch(e){$('copyMsg').textContent='この画面では写せませんでした';}
+});
+
+// ================= やめたとき：どこでやめたかを残す =================
+// 途中でやめた記録は、それ自体が大事な手がかり（どの段の何秒目で離れたか）。端末の中だけに残す
+function quitRun(reason){
+  if(!run||run.result)return;
+  const now=performance.now(),p=PHASES[pi];
+  const q={at:new Date().toISOString(),runId:run.id,reason,phase:p.key,secIntoPhase:ph?Math.round((now-ph.start)/100)/10:0,
+    totalSec:Math.round((now-run.t0)/100)/10,scene,gameVersion:GAME_VERSION};
+  run.events.push({t:ms(now),type:'quit',reason,phase:p.key});run.quit=q;
+  const qs=store.get('quits',[]);qs.push(q);store.set('quits',qs.slice(-50));store.set('lastRun',run);
+  ph=null;run=null;
+}
+$('quit').addEventListener('click',()=>{quitRun('button');logo.s=1;logo.a=1;show('home');});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(scene==='play'||scene==='guide')){quitRun('hidden');logo.s=1;logo.a=1;show('home');}});
+
+// ================= 流れ =================
+let suck=null;
+// JOLiL の紙のQRから来たとき（アドレスの # が jolil）：その日の正式な測定として扱う（試作では見本の結果）
+const fromJolil=location.hash==='#jolil';
+if(fromJolil){$('homeDaily').style.display='none';$('homeJolil').style.display='flex';}
+function begin(mode){tone(880,120);run=newRun();run.mode=mode;suck={t0:performance.now()};show('none');}
+$('start').addEventListener('click',()=>begin('daily'));
+$('startFormal').addEventListener('click',()=>begin('formal'));
+$('toRec').addEventListener('click',()=>openRec());
+$('seeJolil').addEventListener('click',()=>{openRec();showJolil();setTimeout(()=>$('jolilCard').scrollIntoView({behavior:'smooth'}),50);});
+$('jolilDemo').addEventListener('click',showJolil);
+$('recHome').addEventListener('click',()=>{logo.s=1;logo.a=1;show('home');});
+$('again').addEventListener('click',()=>{radarAnim=null;run=newRun();guide(0);});
+$('toHome').addEventListener('click',()=>{radarAnim=null;logo.s=1;logo.a=1;show('home');});
+
+// ================= 毎こま =================
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.033,(now-last)/1000);last=now;const t=now/1000;
+  const m=logoM();
+  drawSky(t,(scene==='home'||suck)?{x:m.ox,y:m.oy}:{x:W/2,y:H*.5});
+  if(suck){const k=clamp((now-suck.t0)/900);logo.s=Math.max(0,1-easeInBack(k));logo.a=1-k*k;if(k>=1){suck=null;guide(0);}}
+  if(scene==='home'||suck)drawLogo(m,t,dt);
+  if(scene==='rec'){   // わたしの夜空：遊んだ日ごとに星。日をつなぐ淡い線で星座に。今日の星は光の玉
+    const b=$('skyBox').getBoundingClientRect();
+    if(b.width&&b.bottom>0&&b.top<H){
+      ctx.save();ctx.beginPath();ctx.rect(b.left,b.top,b.width,b.height);ctx.clip();
+      const P=recSky.map(q=>({x:b.left+q.x*b.width,y:b.top+q.y*b.height,today:q.today}));
+      ctx.strokeStyle='rgba(125,170,230,.28)';ctx.lineWidth=1.2;ctx.beginPath();P.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.stroke();
+      P.forEach((q,i)=>{if(q.today)drawOrb(q.x,q.y,7,1,pal('blue','blue',0));else{drawOrb(q.x,q.y,3.2,.75+.25*Math.sin(t*1.3+i),pal('white','white',0));}});
+      ctx.restore();
+    }
+  }
+  if(scene==='guide'){   // 説明の見本の玉：白で生まれて、色に染まる（本番と同じ光）
+    document.querySelectorAll('#gDemo div').forEach((d,i)=>{const b=d.getBoundingClientRect(),cyc=(t*1000+i*300)%2600,kk=d.dataset.a===d.dataset.b?0:clamp((cyc-900)/150);
+      drawOrb(b.left+b.width/2,b.top+44+Math.sin(t*2+i)*4,orbSize()*1.15,1,pal(d.dataset.a,d.dataset.b,kk));});
+  }
+  if(scene==='play'){phaseUpdate(now,dt);phaseDraw(now);}
+  drawParts(dt);
+  drawVignette();
+  if(scene==='result')radarStep(now);
+  requestAnimationFrame(frame);
+}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>requestAnimationFrame(frame));
+// ホーム画面に置いたとき、電波がなくても開けるように（自前の置き場でだけ働く。Claude のページの上では何もしない）
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.host))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
+}
+</script>
+</body>
+</html>
