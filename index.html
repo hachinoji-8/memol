@@ -255,7 +255,7 @@ function drawLogo(m,t,dt){
 // ② 白は「すぐ触れて」の合図。多くは「触れる色」に染まり、ときどき触れる前に「触れない色」に染まる → 手を止める
 //    染まるまでの遅れは、その人に合わせて動かす（止められたら遅く＝難しく、止められなければ早く＝易しく）
 // ③ ②のまま、ルール（どちらの色に触れるか）が不意に何度か入れ替わる
-const GAME_VERSION='0.6.0', SCORING_VERSION='0.6.0-仮';
+const GAME_VERSION='0.6.1', SCORING_VERSION='0.6.0-仮';
 // 12-17 若「白を急いで押せたのに、赤になりかけで押してダメ扱いは……」→ ①変わった直後0.2秒は叱らない ②ぱっと変わる ③待つと損をする
 const GRACE_MS=300;   // 12-17 若の記録：止め損なった7回のうち5回が、赤に変わってから0.13〜0.31秒後の押し。0.2秒では短かった
    // 目で見てから手を止めるまで、人はどうしても約0.2秒かかる。この間に触れたものは、本人を責めない
@@ -382,15 +382,12 @@ function phaseUpdate(now,dt){
   ph.live=ph.live.filter(o=>!o.dead);
   if(now>=ph.end&&ph.live.length===0)endPhase();
 }
-function orbPal(o,now){return pal(o.from,o.to,isFinite(o.changeAt)&&now>=o.changeAt?1:0);}
+function orbPal(o,now){const k=isFinite(o.changeAt)?clamp((now-o.changeAt)/150):0;return pal(o.from,o.to,k);}   // 0.15秒でじわっと染まる（12-17 若の好みで、ぱっと変わる＋光の輪から戻した）
 function phaseDraw(now){
   if(!ph)return;
   for(const o of ph.live){
     const age=now-o.born,a=clamp(age/200)*clamp((o.life-age)/320),p=orbPal(o,now);
     drawTrail(o.trail,o.r,p,a);drawOrb(o.x,o.y,o.r*(.5+.5*clamp(age/200)),a,p);
-    const since=now-o.changeAt;
-    if(since>=0&&since<320){const k=since/320;ctx.globalCompositeOperation='lighter';ctx.strokeStyle=`rgba(${p.c25},${(1-k)*.9})`;ctx.lineWidth=3*(1-k)+1;
-      ctx.beginPath();ctx.arc(o.x,o.y,o.r*(1.6+k*3.2),0,Math.PI*2);ctx.stroke();ctx.globalCompositeOperation='source-over';}
   }
   if(ph.edge){   // ルールが変わった合図：画面の縁が、新しく押す色にふわっと光る
     const k=(now-ph.edge.t0)/1400;
@@ -605,7 +602,7 @@ function frame(now){
     }
   }
   if(scene==='guide'){   // 説明の見本の玉：白で生まれて、色に染まる（本番と同じ光）
-    document.querySelectorAll('#gDemo div').forEach((d,i)=>{const b=d.getBoundingClientRect(),cyc=(t*1000+i*300)%2600,kk=d.dataset.a===d.dataset.b?0:(cyc>=900?1:0);
+    document.querySelectorAll('#gDemo div').forEach((d,i)=>{const b=d.getBoundingClientRect(),cyc=(t*1000+i*300)%2600,kk=d.dataset.a===d.dataset.b?0:clamp((cyc-900)/150);
       drawOrb(b.left+b.width/2,b.top+44+Math.sin(t*2+i)*4,orbSize()*1.15,1,pal(d.dataset.a,d.dataset.b,kk));});
   }
   if(scene==='play'){phaseUpdate(now,dt);phaseDraw(now);}
