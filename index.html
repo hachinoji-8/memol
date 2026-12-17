@@ -254,7 +254,9 @@ function drawLogo(m,t,dt){
 // ② 白は「すぐ触れて」の合図。多くは「触れる色」に染まり、ときどき触れる前に「触れない色」に染まる → 手を止める
 //    染まるまでの遅れは、その人に合わせて動かす（止められたら遅く＝難しく、止められなければ早く＝易しく）
 // ③ ②のまま、ルール（どちらの色に触れるか）が不意に何度か入れ替わる
-const GAME_VERSION='0.4.0', SCORING_VERSION='0.4.0-仮';
+const GAME_VERSION='0.5.0', SCORING_VERSION='0.5.0-仮';
+// 12-17 若「白を急いで押せたのに、赤になりかけで押してダメ扱いは……」→ ①変わった直後0.2秒は叱らない ②ぱっと変わる ③待つと損をする
+const GRACE_MS=200;   // 目で見てから手を止めるまで、人はどうしても約0.2秒かかる。この間に触れたものは、本人を責めない
 // 12-17 若「早い時点で難しい。あきらめる人が多い。簡単なところから、だんだん難しく」
 // → 難しさは「時間の流れ」で全員同じように上がる（成績で段を飛ばさない）。止める遅れだけは人に合わせて動く
 // 止める遅れ：止められたら +30ms（難しく）、止め損なったら -70ms（易しく）→ およそ7割止められるところに落ち着く
@@ -280,7 +282,7 @@ function newRun(){
   return {schema:1,app:'ME',game:'hikari',gameVersion:GAME_VERSION,scoringVersion:SCORING_VERSION,
     id:uuid(),startedAt:now.toISOString(),tzOffsetMin:-now.getTimezoneOffset(),mode:'daily',
     device:{ua:navigator.userAgent,dpr:devicePixelRatio||1,screenW:screen.width,screenH:screen.height,viewportW:W,viewportH:H,orientation:W>=H?'landscape':'portrait',pointerTypes:[]},
-    settings:{ramp:RAMP,pace:{start:PACE0,down:PACE_DOWN,up:PACE_UP,min:PACE_MIN,max:PACE_MAX},stopRatio:STOP_RATIO,ssdStart:SSD0,ssdUp:SSD_UP,ssdDown:SSD_DOWN,ssdMin:SSD_MIN,ssdMax:SSD_MAX,goLifeMs:GO_LIFE,stopHoldMs:STOP_HOLD},
+    settings:{graceMs:GRACE_MS,goAfterChange:'clamp(pace*0.3,350,900)',ramp:RAMP,pace:{start:PACE0,down:PACE_DOWN,up:PACE_UP,min:PACE_MIN,max:PACE_MAX},stopRatio:STOP_RATIO,ssdStart:SSD0,ssdUp:SSD_UP,ssdDown:SSD_DOWN,ssdMin:SSD_MIN,ssdMax:SSD_MAX,goLifeMs:GO_LIFE,stopHoldMs:STOP_HOLD},
     t0:performance.now(),phases:[],events:[],ssd:SSD0,pace:PACE0,nextId:1};
 }
 const ms=now=>Math.round((now-run.t0)*10)/10;   // 記録の時刻：始めてからのミリ秒
@@ -338,7 +340,7 @@ function spawn(now){
       o.trial=stop?'stop':'go';o.to=stop?st:ph.go;o.goAtBirth=ph.go;
       // 「触れる色」に染まる時刻も、いまの遅れのまわりに散らす（染まる時刻から、止める玉かどうかを当てられないように）
       const d=stop?run.ssd:clamp(run.ssd+rnd(-120,120),SSD_MIN,SSD_MAX);
-      o.ssd=stop?run.ssd:null;o.changeAt=now+d;o.life=stop?d+STOP_HOLD:Math.max(baseLife,d+700);
+      o.ssd=stop?run.ssd:null;o.changeAt=now+d;o.life=stop?d+STOP_HOLD:d+clamp(baseLife*.3,350,900);
     }
     ph.live.push(o);
     run.events.push({t:ms(now),type:'spawn',phase:p.key,id:o.id,trial:o.trial,to:o.to,changeAtMs:isFinite(o.changeAt)?ms(o.changeAt):null,ssdMs:o.ssd,
@@ -377,12 +379,15 @@ function phaseUpdate(now,dt){
   ph.live=ph.live.filter(o=>!o.dead);
   if(now>=ph.end&&ph.live.length===0)endPhase();
 }
-function orbPal(o,now){const k=isFinite(o.changeAt)?clamp((now-o.changeAt)/150):0;return pal(o.from,o.to,k);}
+function orbPal(o,now){return pal(o.from,o.to,isFinite(o.changeAt)&&now>=o.changeAt?1:0);}
 function phaseDraw(now){
   if(!ph)return;
   for(const o of ph.live){
     const age=now-o.born,a=clamp(age/200)*clamp((o.life-age)/320),p=orbPal(o,now);
     drawTrail(o.trail,o.r,p,a);drawOrb(o.x,o.y,o.r*(.5+.5*clamp(age/200)),a,p);
+    const since=now-o.changeAt;
+    if(since>=0&&since<320){const k=since/320;ctx.globalCompositeOperation='lighter';ctx.strokeStyle=`rgba(${p.c25},${(1-k)*.9})`;ctx.lineWidth=3*(1-k)+1;
+      ctx.beginPath();ctx.arc(o.x,o.y,o.r*(1.6+k*3.2),0,Math.PI*2);ctx.stroke();ctx.globalCompositeOperation='source-over';}
   }
   if(ph.edge){   // ルールが変わった合図：画面の縁が、新しく押す色にふわっと光る
     const k=(now-ph.edge.t0)/1400;
@@ -405,13 +410,15 @@ $('play').addEventListener('pointerdown',e=>{
   const colored=tAbs>=hit.changeAt, shown=colored?hit.to:'white';
   // 正しいか：白のうちに触れた → 触れてよい（白は「すぐ触れて」）。色が出たあと → いまのルールの「押す色」なら正しい
   const correct=ph.p.kind==='simple'?true:(!colored?true:shown===ph.go);
-  Object.assign(ev,{hit:hit.id,trial:hit.trial,shown,go:ph.p.kind==='simple'?'white':ph.go,correct,early:!colored&&hit.trial==='stop',rtMs:Math.round(tAbs-hit.born)});
+  const grace=colored&&!correct&&tAbs-hit.changeAt<GRACE_MS;   // 変わった直後0.2秒：止めようがなかった
+  Object.assign(ev,{hit:hit.id,trial:hit.trial,shown,go:ph.p.kind==='simple'?'white':ph.go,correct,early:!colored&&hit.trial==='stop',grace,sinceChangeMs:colored?Math.round(tAbs-hit.changeAt):null,rtMs:Math.round(tAbs-hit.born)});
   run.events.push(ev);
   hit.dead=true;ph.live=ph.live.filter(o=>o!==hit);
   if(hit.trial==='stop')stair(hit,false,performance.now());
   else if(correct)pace(true,performance.now());   // 止める玉に触れた（白のうちでも）→ 止められなかった
   const p=orbPal(hit,performance.now());
   if(correct){burst(hit.x,hit.y,p);tone(SCALE[Math.floor(Math.random()*SCALE.length)],170);}
+  else if(grace){burst(hit.x,hit.y,p,6);}   // 止めようがなかったものは、音を鳴らさず静かに消すだけ（記録には「止められなかった」と残す）
   else{burst(hit.x,hit.y,p,8);tone(247,220,.1,'triangle');}   // 誤りは控えめに（焦らせない）
 });
 function endPhase(){
@@ -592,7 +599,7 @@ function frame(now){
     }
   }
   if(scene==='guide'){   // 説明の見本の玉：白で生まれて、色に染まる（本番と同じ光）
-    document.querySelectorAll('#gDemo div').forEach((d,i)=>{const b=d.getBoundingClientRect(),cyc=(t*1000+i*300)%2600,kk=d.dataset.a===d.dataset.b?0:clamp((cyc-900)/150);
+    document.querySelectorAll('#gDemo div').forEach((d,i)=>{const b=d.getBoundingClientRect(),cyc=(t*1000+i*300)%2600,kk=d.dataset.a===d.dataset.b?0:(cyc>=900?1:0);
       drawOrb(b.left+b.width/2,b.top+44+Math.sin(t*2+i)*4,orbSize()*1.15,1,pal(d.dataset.a,d.dataset.b,kk));});
   }
   if(scene==='play'){phaseUpdate(now,dt);phaseDraw(now);}
