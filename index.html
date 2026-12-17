@@ -136,7 +136,6 @@ details.raw button{min-height:40px;border-radius:20px;border:1px solid rgba(140,
   <div id="radarBox"><svg id="radar" viewBox="-215 -168 430 340" role="img" aria-label="五つの力のレーダーチャート"></svg></div>
   <div class="legend" id="legend"></div>
   <div class="scores" id="scores"></div>
-  <div id="stopped" style="color:var(--t);font-size:15px;text-align:center;min-height:1.5em"></div>
   <div class="acts"><button class="btn" id="again">もう一度</button><button class="btn ghost" id="toHome">はじめにもどる</button></div>
   <details class="raw"><summary>記録の中身（試作の確かめ用）</summary>
     <p id="rawInfo"></p><button id="copyRaw">記録を写す（クリップボードへ）</button> <span id="copyMsg"></span></details>
@@ -255,20 +254,18 @@ function drawLogo(m,t,dt){
 // ② 白は「すぐ触れて」の合図。多くは「触れる色」に染まり、ときどき触れる前に「触れない色」に染まる → 手を止める
 //    染まるまでの遅れは、その人に合わせて動かす（止められたら遅く＝難しく、止められなければ早く＝易しく）
 // ③ ②のまま、ルール（どちらの色に触れるか）が不意に何度か入れ替わる
-const GAME_VERSION='0.6.1', SCORING_VERSION='0.6.0-仮';
+const GAME_VERSION='0.5.2', SCORING_VERSION='0.5.2-仮';
+// 12-17 23:46 若「エフェクトはそのまま、時間だけ少しだけ甘めに」→ 色が出てからの猶予 +0.1秒、ペースの下限 +0.2秒、叱らない時間 +0.05秒
 // 12-17 若「白を急いで押せたのに、赤になりかけで押してダメ扱いは……」→ ①変わった直後0.2秒は叱らない ②ぱっと変わる ③待つと損をする
-const GRACE_MS=300;   // 12-17 若の記録：止め損なった7回のうち5回が、赤に変わってから0.13〜0.31秒後の押し。0.2秒では短かった
-   // 目で見てから手を止めるまで、人はどうしても約0.2秒かかる。この間に触れたものは、本人を責めない
+const GRACE_MS=250;   // 目で見てから手を止めるまで、人はどうしても約0.2秒かかる。この間に触れたものは、本人を責めない
 // 12-17 若「早い時点で難しい。あきらめる人が多い。簡単なところから、だんだん難しく」
 // → 難しさは「時間の流れ」で全員同じように上がる（成績で段を飛ばさない）。止める遅れだけは人に合わせて動く
 // 12-17 若「若者向け。難しいとあきらめる人がいる」→ 土台は80代でも「かんたんやん」と始められる速さ。
 //   上手な人ほど自然に速く、しくじりが続けばすぐ易しく戻る（上にも下にも動く）。どちらもおよそ8割うまくいくところに落ち着く
-// 止める遅れ：止められたら +12ms、止め損なったら -48ms → 約8割止められる
-// 12-17 若の記録：はじめ0.6秒で赤にしたら、押す速さ（約0.7秒）に近すぎて止め損ないが続き、遅れが0.08秒まで落ちた
-//   → 白がほとんど見えなくなり、皆が色を待つ遊びになっていた。はじめを短めに、揺れ幅を小さく、白は最低0.15秒は見せる
-const STOP_RATIO=.25, SSD0=350, SSD_UP=12, SSD_DOWN=48, SSD_MIN=150, SSD_MAX=1100;
+// 止める遅れ：止められたら +20ms、止め損なったら -80ms → 約8割止められる
+const STOP_RATIO=.25, SSD0=600, SSD_UP=20, SSD_DOWN=80, SSD_MIN=50, SSD_MAX=1100;
 // 玉の出ている時間（ペース）：触れられたら -40ms、逃したら +160ms → 約8割触れられる。上限・下限つき
-const PACE0=3000, PACE_DOWN=40, PACE_UP=160, PACE_MIN=900, PACE_MAX=3600;
+const PACE0=3000, PACE_DOWN=40, PACE_UP=160, PACE_MIN=1100, PACE_MAX=3600;
 const GO_LIFE=1600, STOP_HOLD=1000;
 // 段の中での進み具合 0→1 に応じて、玉の出ている時間と同時に出る数を変える
 // 時間の流れで全員同じに変わるもの：同時に出る玉の数（段の何割から二つになるか）と、②のはじめの赤の少なさ
@@ -285,7 +282,7 @@ function newRun(){
   return {schema:1,app:'ME',game:'hikari',gameVersion:GAME_VERSION,scoringVersion:SCORING_VERSION,
     id:uuid(),startedAt:now.toISOString(),tzOffsetMin:-now.getTimezoneOffset(),mode:'daily',
     device:{ua:navigator.userAgent,dpr:devicePixelRatio||1,screenW:screen.width,screenH:screen.height,viewportW:W,viewportH:H,orientation:W>=H?'landscape':'portrait',pointerTypes:[]},
-    settings:{graceMs:GRACE_MS,goAfterChange:'clamp(pace*0.3,350,900)',ramp:RAMP,pace:{start:PACE0,down:PACE_DOWN,up:PACE_UP,min:PACE_MIN,max:PACE_MAX},stopRatio:STOP_RATIO,ssdStart:SSD0,ssdUp:SSD_UP,ssdDown:SSD_DOWN,ssdMin:SSD_MIN,ssdMax:SSD_MAX,goLifeMs:GO_LIFE,stopHoldMs:STOP_HOLD},
+    settings:{graceMs:GRACE_MS,goAfterChange:'clamp(pace*0.33,450,1000)',ramp:RAMP,pace:{start:PACE0,down:PACE_DOWN,up:PACE_UP,min:PACE_MIN,max:PACE_MAX},stopRatio:STOP_RATIO,ssdStart:SSD0,ssdUp:SSD_UP,ssdDown:SSD_DOWN,ssdMin:SSD_MIN,ssdMax:SSD_MAX,goLifeMs:GO_LIFE,stopHoldMs:STOP_HOLD},
     t0:performance.now(),phases:[],events:[],ssd:SSD0,pace:PACE0,nextId:1};
 }
 const ms=now=>Math.round((now-run.t0)*10)/10;   // 記録の時刻：始めてからのミリ秒
@@ -343,7 +340,7 @@ function spawn(now){
       o.trial=stop?'stop':'go';o.to=stop?st:ph.go;o.goAtBirth=ph.go;
       // 「触れる色」に染まる時刻も、いまの遅れのまわりに散らす（染まる時刻から、止める玉かどうかを当てられないように）
       const d=stop?run.ssd:clamp(run.ssd+rnd(-120,120),SSD_MIN,SSD_MAX);
-      o.ssd=stop?run.ssd:null;o.changeAt=now+d;o.life=stop?d+STOP_HOLD:d+clamp(baseLife*.3,350,900);
+      o.ssd=stop?run.ssd:null;o.changeAt=now+d;o.life=stop?d+STOP_HOLD:d+clamp(baseLife*.33,450,1000);
     }
     ph.live.push(o);
     run.events.push({t:ms(now),type:'spawn',phase:p.key,id:o.id,trial:o.trial,to:o.to,changeAtMs:isFinite(o.changeAt)?ms(o.changeAt):null,ssdMs:o.ssd,
@@ -382,7 +379,7 @@ function phaseUpdate(now,dt){
   ph.live=ph.live.filter(o=>!o.dead);
   if(now>=ph.end&&ph.live.length===0)endPhase();
 }
-function orbPal(o,now){const k=isFinite(o.changeAt)?clamp((now-o.changeAt)/150):0;return pal(o.from,o.to,k);}   // 0.15秒でじわっと染まる（12-17 若の好みで、ぱっと変わる＋光の輪から戻した）
+function orbPal(o,now){const k=isFinite(o.changeAt)?clamp((now-o.changeAt)/150):0;return pal(o.from,o.to,k);}   // 0.15秒でじわっと染まる
 function phaseDraw(now){
   if(!ph)return;
   for(const o of ph.live){
@@ -517,10 +514,7 @@ function showResult(s,prev){
   if(prev&&prev.usual){const up=AXES.filter(([k])=>s[k]!=null&&prev.scores[k]!=null&&s[k]-prev.scores[k]>=15);
     const down=AXES.filter(([k])=>s[k]!=null&&prev.scores[k]!=null&&prev.scores[k]-s[k]>=15);
     msg=up.length?`今日は「${up[0][1]}」が、いつもより光りました`:down.length>=3?'今日は少しお疲れかもしれませんね。ゆっくり休みましょう':'いつものあなたです';}
-  $('praise').textContent=msg;
-  // しくじりの数ではなく、止められた数を見せる
-  const st=run.events.filter(e=>e.type==='stopResult');
-  $('stopped').textContent=st.length?`触れない色に変わった玉を、${st.length}回のうち ${st.filter(e=>e.ok).length}回 止められました`:'';$('praise').style.opacity=0;
+  $('praise').textContent=msg;$('praise').style.opacity=0;
   radarAnim={t0:performance.now(),s,prev:prev,ph:AXES.map(()=>rnd(0,6.3)),done:false};
   tone(523,300,.08);
 }
