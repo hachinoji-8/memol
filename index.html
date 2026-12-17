@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>MEMoL 光の遊び</title>
-<meta name="claude:search" content="MEMoL は、夜空のような画面に現れる白い光の玉にすぐ触れ、青や赤に染まる色とルールの入れ替わりに合わせて手を出したり止めたりする、認知の働きを楽しく見る試作のゲームです。最後に瞬発力・処理速度・判断力・抑制力・切り替え力の五つを、うねりながら形になる五角形のレーダーチャートで示します。重心動揺アプリ JOLiL と同じ光の玉の見た目です。">
+<meta name="claude:search" content="MEMoL は、夜空のような画面で光の玉と遊ぶ、1日1回2〜3分の頭の体操です。日によって、白い光に触れて色の変化やルールの入れ替わりに合わせて手を出したり止めたりする遊びと、3×3のブロックを渡る光の玉の順番を覚えてなぞる遊びのどちらかが出ます。最後に五つの力を、うねりながら形になる五角形のレーダーチャートで示し、遊んだ日ごとに夜空の星が増えていきます。重心動揺アプリ JOLiL と同じ光の玉の見た目です。">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#02060d">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -44,14 +44,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 </style>
 <section class="scr on" id="home">
   <div class="sub">光の玉と、すこし遊びましょう<br><span style="color:var(--s);font-size:.85em">2〜3分ほどです</span></div>
+  <div id="homeDone" style="display:none;flex-direction:column;gap:14px;align-items:center;text-align:center">
+    <div style="font-size:clamp(17px,4.2vw,21px);line-height:1.6">今日の頭の体操は、もう済みました。<br>また明日、光に会いに来てください</div>
+    <button class="btn ghost" id="toRec2">わたしの記録</button>
+  </div>
   <div id="homeDaily" style="display:flex;flex-direction:column;gap:14px;align-items:center">
-    <button class="btn" id="start">今日の遊び</button>
+    <button class="btn" id="start">今日の頭の体操</button>
     <button class="btn ghost" id="toRec">わたしの記録</button>
   </div>
   <div id="homeJolil" style="display:none;flex-direction:column;gap:14px;align-items:center;text-align:center">
     <div style="font-size:clamp(18px,4.4vw,22px);font-weight:700">今日の JOLiL の結果が届いています</div>
     <button class="btn ghost" id="seeJolil">ふらつきの結果を見る</button>
-    <button class="btn" id="startFormal">つづけて、頭の測定へ</button>
+    <button class="btn" id="startFormal">つづけて、脳のはたらきチェックへ</button>
     <div style="color:var(--warn,#ffd08a);font-size:13px">試作のため、結果は見本です</div>
   </div>
   <div class="note">試作です。結果はこの端末の中だけに残り、どこにも送りません。点数の基準は仮のものです。</div>
@@ -62,7 +66,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #guide .step{color:var(--s);font-size:15px}
 #guide h2{margin:0;font-size:clamp(23px,5.6vw,34px);line-height:1.4;text-wrap:balance;max-width:760px}
 #guide .demo{display:flex;gap:clamp(40px,14vw,110px);margin:18px 0 26px;min-height:130px;align-items:flex-end}
-#guide .demo div{width:96px;text-align:center;font-size:17px;color:var(--t);padding-top:96px}
+#guide .demo div{min-width:96px;white-space:nowrap;text-align:center;font-size:17px;color:var(--t);padding-top:96px}
 </style>
 <section class="scr" id="guide">
   <div class="step" id="gStep"></div>
@@ -79,6 +83,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 #prog b{display:block;height:100%;width:0;background:rgba(150,225,255,.6)}
 #count{position:fixed;inset:0;display:grid;place-items:center;font:800 clamp(90px,26vw,200px)/1 "Segoe UI","Open Sans",sans-serif;color:#eaf7ff;text-shadow:0 0 40px rgba(79,195,255,.7);pointer-events:none;opacity:0}
 </style>
+<style>
+#kcue{font-size:clamp(18px,4.4vw,23px);font-weight:700;min-height:48px;padding:6px 20px;border-radius:24px;background:rgba(2,6,13,.5);z-index:3;pointer-events:none;text-align:center;transition:opacity .4s}
+@media(max-width:600px){#kcue{margin-top:52px;font-size:17px}}
+#kdots{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;pointer-events:none}
+#kdots i{width:9px;height:9px;border-radius:50%;background:rgba(140,210,255,.18)}#kdots i.on{background:rgba(190,240,255,.9);box-shadow:0 0 8px rgba(79,195,255,.8)}
+</style>
+<section class="scr" id="trail">
+  <button id="quit2" style="position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));min-height:44px;border-radius:22px;border:1px solid rgba(140,210,255,.22);background:rgba(2,6,13,.5);padding:0 16px;font-size:15px;color:#9cc4e2;z-index:4">やめる</button>
+  <div id="kcue"></div>
+  <div id="kdots"></div>
+</section>
+
 <section class="scr" id="play">
   <button id="quit" style="position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));min-height:44px;border-radius:22px;border:1px solid rgba(140,210,255,.22);background:rgba(2,6,13,.5);padding:0 16px;font-size:15px;color:#9cc4e2;z-index:4">やめる</button>
   <div id="cue"></div>
@@ -136,7 +152,7 @@ details.raw button{min-height:40px;border-radius:20px;border:1px solid rgba(140,
   <div id="radarBox"><svg id="radar" viewBox="-215 -168 430 340" role="img" aria-label="五つの力のレーダーチャート"></svg></div>
   <div class="legend" id="legend"></div>
   <div class="scores" id="scores"></div>
-  <div class="acts"><button class="btn" id="again">もう一度</button><button class="btn ghost" id="toHome">はじめにもどる</button></div>
+  <div class="acts"><button class="btn" id="toRec3">わたしの記録へ</button><button class="btn ghost" id="toHome">はじめにもどる</button></div>
   <details class="raw"><summary>記録の中身（試作の確かめ用）</summary>
     <p id="rawInfo"></p><button id="copyRaw">記録を写す（クリップボードへ）</button> <span id="copyMsg"></span></details>
 </section>
@@ -254,7 +270,8 @@ function drawLogo(m,t,dt){
 // ② 白は「すぐ触れて」の合図。多くは「触れる色」に染まり、ときどき触れる前に「触れない色」に染まる → 手を止める
 //    染まるまでの遅れは、その人に合わせて動かす（止められたら遅く＝難しく、止められなければ早く＝易しく）
 // ③ ②のまま、ルール（どちらの色に触れるか）が不意に何度か入れ替わる
-const GAME_VERSION='0.5.2', SCORING_VERSION='0.5.2-仮';
+const GAME_VERSION='0.7.0', SCORING_VERSION='0.7.0-仮';
+// 12-18 若「慣れるから、光の軌跡と白い光の遊びを、ランダムで出す」「1日1回」「『頭の測定』は頭が悪いみたい → 脳のはたらきチェック／頭の体操」
 // 12-17 23:46 若「エフェクトはそのまま、時間だけ少しだけ甘めに」→ 色が出てからの猶予 +0.1秒、ペースの下限 +0.2秒、叱らない時間 +0.05秒
 // 12-17 若「白を急いで押せたのに、赤になりかけで押してダメ扱いは……」→ ①変わった直後0.2秒は叱らない ②ぱっと変わる ③待つと損をする
 const GRACE_MS=250;   // 目で見てから手を止めるまで、人はどうしても約0.2秒かかる。この間に触れたものは、本人を責めない
@@ -270,16 +287,17 @@ const GO_LIFE=1600, STOP_HOLD=1000;
 // 段の中での進み具合 0→1 に応じて、玉の出ている時間と同時に出る数を変える
 // 時間の流れで全員同じに変わるもの：同時に出る玉の数（段の何割から二つになるか）と、②のはじめの赤の少なさ
 const RAMP={A:{two:.55},B:{two:.6,easyStop:.12},C:{two:.45}};
-const PHASES=[
+const HIKARI_PHASES=[
   {key:'A',sec:20,kind:'simple',step:'1 / 3',text:'白い光が出たら、すぐに触れてください',demo:[['white','white','触れる']]},
   {key:'B',sec:45,kind:'stop',  step:'2 / 3',text:'白い光に、すぐ触れてください。<br>ただし<span class="c-r">赤</span>に変わったら、触れないでください',demo:[['white','blue','触れる'],['white','red','触れない']]},
   {key:'C',sec:45,kind:'switch',step:'3 / 3',text:'これから、ルールが<b>入れ替わる</b>ことがあります。<br>上の言葉と、画面の縁の色を見ていてください',demo:[['white','blue','<span class="c-b">青</span>を押す'],['white','red','<span class="c-r">赤</span>を押す']]},
 ];
 let scene='home',run=null,pi=0,ph=null;
-function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));scene=id;}
+let GAME='hikari',PHASES=HIKARI_PHASES;   // いま遊んでいる遊び（hikari：白い光から色へ／kiseki：光の軌跡）
+function show(id){if(id==='home')homeState();document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));scene=id;}
 function newRun(){
   const now=new Date();
-  return {schema:1,app:'ME',game:'hikari',gameVersion:GAME_VERSION,scoringVersion:SCORING_VERSION,
+  return {schema:1,app:'ME',game:GAME,gameVersion:GAME_VERSION,scoringVersion:SCORING_VERSION,
     id:uuid(),startedAt:now.toISOString(),tzOffsetMin:-now.getTimezoneOffset(),mode:'daily',
     device:{ua:navigator.userAgent,dpr:devicePixelRatio||1,screenW:screen.width,screenH:screen.height,viewportW:W,viewportH:H,orientation:W>=H?'landscape':'portrait',pointerTypes:[]},
     settings:{graceMs:GRACE_MS,goAfterChange:'clamp(pace*0.33,450,1000)',ramp:RAMP,pace:{start:PACE0,down:PACE_DOWN,up:PACE_UP,min:PACE_MIN,max:PACE_MAX},stopRatio:STOP_RATIO,ssdStart:SSD0,ssdUp:SSD_UP,ssdDown:SSD_DOWN,ssdMin:SSD_MIN,ssdMax:SSD_MAX,goLifeMs:GO_LIFE,stopHoldMs:STOP_HOLD},
@@ -297,6 +315,7 @@ function guide(i){
 $('gGo').addEventListener('click',()=>countdown());
 function ruleHtml(go){const st=go==='blue'?'red':'blue',n=c=>c==='blue'?'<span class="c-b">青</span>':'<span class="c-r">赤</span>';return `${n(go)}を押して　／　${n(st)}は押さないで`;}
 function countdown(){
+  if(GAME==='kiseki'){kStartPhase();return;}
   show('play');const p=PHASES[pi];
   $('cue').innerHTML=p.kind==='simple'?'白い光に触れる':ruleHtml('blue');
   $('progB').style.width='0';
@@ -325,6 +344,10 @@ function switchRule(now){
   ph.edge={t0:now,color:ph.go};tone(ph.go==='blue'?880:660,180);setTimeout(()=>tone(ph.go==='blue'?1175:880,220),160);
   say(ph.go==='blue'?'青を押して':'赤を押して');
   ph.nextSwitch=now+rnd(11000,16000);ph.calmUntil=now+2500;   // 切り替えの直後2.5秒は、玉を一つずつにする
+  // 12-18 若「切り替え力が著しく0なのが気になる」→ 前のルールで色がついた玉が残っていると、切り替え直後に叱られやすかった
+  //   切り替えた瞬間、いまの玉はそっと消して数えない。0.9秒あけてから、新しいルールの玉を出す
+  ph.live.forEach(o=>{burst(o.x,o.y,orbPal(o,now),6);run.events.push({t:ms(now),type:'cleared',phase:ph.p.key,id:o.id});});
+  ph.live=[];ph.next=now+900;
 }
 function spawn(now){
   const p=ph.p,r=orbSize(),R=r*5.5,top=84,pad=Math.max(R*.6,r*3);
@@ -426,8 +449,9 @@ function endPhase(){
 // ================= 五つの力の点数（仮） =================
 // 100＝基準。外へ伸びるほどよく働いている。0〜200
 // ※ 基準の値（BASE）は、比べる元のデータがまだ無いための仮の値。実測から決め直したら SCORING_VERSION を上げる
-const BASE={simpleRt:650,goRt:850,ssrt:300,pace:1800,switchRatio:.75};
-const AXES=[['quick','瞬発力'],['speed','処理速度'],['judge','判断力'],['inhibit','抑制力'],['switch','切り替え力']];
+const BASE={simpleRt:650,goRt:850,ssrt:300,pace:1800,switchRatio:.8};
+const HIKARI_AXES=[['quick','瞬発力'],['speed','処理速度'],['judge','判断力'],['inhibit','抑制力'],['switch','切り替え力']];
+let AXES=HIKARI_AXES;
 function median(a){if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;}
 function scoreAll(){
   const E=run.events,of=(k,t)=>E.filter(e=>e.phase===k&&e.type===t);
@@ -448,11 +472,11 @@ function scoreAll(){
   const omit=goSp.length?1-goHit.length/goSp.length:null;
   const paceEv=['B','C'].flatMap(k=>of(k,'pace')),tail=paceEv.slice(Math.floor(paceEv.length/2));
   const paceEnd=tail.length>=4?tail.reduce((a,e)=>a+e.nextPaceMs,0)/tail.length:null;
-  // 切り替え力：③で、ルールが変わった直後3秒の出来と、それ以外の出来を比べる
-  const sw=of('C','ruleSwitch').map(e=>e.t),inWin=t=>sw.some(s=>t>=s&&t<s+3000);
+  // 切り替え力：③で、ルールが変わった直後4秒の「正しく触れた割合」と、それ以外のときの割合を比べる（速さは入れない）
+  const sw=of('C','ruleSwitch').map(e=>e.t),inWin=t=>sw.some(s=>t>=s&&t<s+4000);
   const tapsC=of('C','tap').filter(e=>e.hit!=null),goC=of('C','spawn').filter(e=>e.trial==='go');
-  const perf=(taps,sp)=>{const ok=taps.filter(e=>e.correct&&e.trial==='go'),bad=taps.filter(e=>!e.correct||e.trial==='stop');
-    const rt=median(ok.map(e=>e.rtMs));if(!sp.length||!rt)return null;return (ok.length/sp.length)*(1-bad.length/Math.max(1,taps.length))/rt;};
+  const perf=(taps,sp)=>{const ok=taps.filter(e=>e.correct&&e.trial==='go').length,bad=taps.filter(e=>!e.correct&&!e.grace).length;
+    if(sp.length+bad<2)return null;return Math.max(.05,ok/(sp.length+bad));};
   const pAfter=perf(tapsC.filter(e=>inWin(e.t)),goC.filter(e=>inWin(e.t))),pSteady=perf(tapsC.filter(e=>!inWin(e.t)),goC.filter(e=>!inWin(e.t)));
   const sc=v=>v==null||!isFinite(v)?null:Math.round(clamp(v,0,200));
   const scores={
@@ -469,10 +493,11 @@ function scoreAll(){
 // ================= 結果：レーダーはうねってから形になる =================
 let radarAnim=null;
 // ---------- いつものわたし：同じ点数の版で、直近5回の平均（3回たまってから。はじめの数回は慣れで上がるため） ----------
-function usualOf(hist){
-  const h=hist.filter(e=>e.scoringVersion===SCORING_VERSION).slice(-5);
+function usualOf(hist,game=GAME){
+  const h=hist.filter(e=>e.scoringVersion===SCORING_VERSION&&(e.game||'hikari')===game).slice(-5);
   if(h.length<3)return null;
-  const u={};AXES.forEach(([k])=>{const v=h.map(e=>e.scores[k]).filter(x=>x!=null);u[k]=v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null;});
+  const ax=game==='kiseki'?KISEKI_AXES:HIKARI_AXES;
+  const u={};ax.forEach(([k])=>{const v=h.map(e=>e.scores[k]).filter(x=>x!=null);u[k]=v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null;});
   return {scores:u,n:h.length};
 }
 // ---------- JOLiL の結果の見本（試作。サーバーができたら、紙のQRを鍵に本物を取ってくる） ----------
@@ -488,17 +513,17 @@ function openRec(){
   $('skyText').textContent=days.length?`これまでに ${days.length} 日、光を灯しました。遊んだ日ごとに、星が一つ増えていきます。`:'遊んだ日ごとに、ここに星が一つずつ灯ります。';
   recSky=days.map((d,i)=>{let h=2166136261;for(const c of d){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}h^=h>>>13;h=Math.imul(h,2246822507)>>>0;h^=h>>>16;   // 日付から星の場所を決める（毎回同じ場所に灯る）
     return {x:.08+.84*((h&1023)/1023),y:.12+.76*(((h>>>10)&1023)/1023),today:i===days.length-1};});
-  const u=usualOf(hist),last=hist.length?hist[hist.length-1]:null;
+  const last=hist.length?hist[hist.length-1]:null,lg=last?(last.game||'hikari'):'hikari',u=last?usualOf(hist,lg):null;
   if(u&&last){$('usualText').textContent=`直近 ${u.n} 回の平均を「いつものわたし」として、淡く重ねています。人と比べず、いつもの自分と比べます。`;
-    drawRadarTo('usualRadar',last.scores,{scores:u.scores},1);}
-  else{$('usualText').textContent=`3回遊ぶと、「いつものわたし」が見えるようになります（いま ${hist.filter(e=>e.scoringVersion===SCORING_VERSION).length} 回）。`;$('usualRadar').innerHTML='';}
+    drawRadarTo('usualRadar',last.scores,{scores:u.scores},1,lg==='kiseki'?KISEKI_AXES:HIKARI_AXES);}
+  else{$('usualText').textContent=`同じ遊びを3回すると、「いつものわたし」が見えるようになります。`;$('usualRadar').innerHTML='';}
 }
 let recSky=[];
 function finish(){
-  const r=scoreAll();run.result=r;run.endedAt=new Date().toISOString();
+  const r=GAME==='kiseki'?kScoreAll():scoreAll();run.result=r;run.endedAt=new Date().toISOString();
   const hist=store.get('history',[]);const prev=hist.length?hist[hist.length-1]:null;
   const usual=usualOf(hist);   // 今日の分を足す前の「いつものわたし」
-  hist.push({at:run.startedAt,scores:r.scores,scoringVersion:SCORING_VERSION,mode:run.mode});store.set('history',hist.slice(-60));
+  hist.push({at:run.startedAt,game:GAME,scores:r.scores,scoringVersion:SCORING_VERSION,mode:run.mode});store.set('history',hist.slice(-60));
   store.set('lastRun',run);   // 生データは端末の中だけ（日常の遊びはどこにも送らない）
   showResult(r.scores,usual?{scores:usual.scores,label:'いつものわたし',usual:true}:(prev&&prev.scoringVersion===SCORING_VERSION?{scores:prev.scores,label:`前回（${new Date(prev.at).toLocaleDateString('ja-JP')}）`}:null));
 }
@@ -527,7 +552,7 @@ function radarStep(now){
   drawRadarTo('radar',t>=D?A.s:cur,A.prev,t>=D?1:Math.min(1,t/D));
   if(t>=D&&!A.done){A.done=true;$('scores').style.opacity=1;$('praise').style.opacity=1;[1047,1319,1568].forEach((f,i)=>tone(f,200,.14,'sine',(ac?ac.currentTime:0)+i*.12));}
 }
-function drawRadarTo(svgId,s,prev,k){
+function drawRadarTo(svgId,s,prev,k,ax=AXES){const AXES=ax;
   const R=120,ang=i=>-Math.PI/2+i*2*Math.PI/5,pt=(v,i)=>[Math.cos(ang(i))*R*v/200,Math.sin(ang(i))*R*v/200];
   const ring=v=>AXES.map((_,i)=>pt(v,i).map(n=>n.toFixed(1)).join(',')).join(' ');
   const poly=sc=>AXES.map(([key],i)=>pt(sc[key]??0,i).map(n=>n.toFixed(1)).join(',')).join(' ');
@@ -548,34 +573,193 @@ $('copyRaw').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(JSON.stringify(run));$('copyMsg').textContent='写しました';}catch(e){$('copyMsg').textContent='この画面では写せませんでした';}
 });
 
+// ================= 光の軌跡（3×3 のブロックを、光の玉がひゅんひゅん渡る）=================
+// ① 同じ順番でなぞる ② 逆の順番でなぞる ③ 少し待ってから、同じ順番でなぞる
+// 長さはその人に合わせて伸び縮み：できたら一つ長く、同じ長さで2回しくじったら次の段へ
+const KISEKI_PHASES=[
+  {key:'A',kind:'forward',start:3,maxTrials:8,capSec:75,step:'1 / 3',text:'光の玉が、ブロックを順に渡ります。<br>同じ順番で、ブロックに触れてください',demo:[['blue','blue','覚えて、なぞる']]},
+  {key:'B',kind:'backward',start:3,maxTrials:6,capSec:60,step:'2 / 3',text:'こんどは<b>逆の順番</b>です。<br>最後に光ったブロックから、さかのぼって触れてください',demo:[['blue','blue','さかのぼる']]},
+  {key:'C',kind:'delay',start:3,maxTrials:4,capSec:55,step:'3 / 3',text:'光の玉が渡ったあと、<b>少し待って</b>から触れます。<br>そのまま、覚えておいてください',demo:[['blue','blue','覚えておく']]},
+];
+const KISEKI_AXES=[['span','記憶の広さ'],['back','逆たどり'],['hold','覚えておく力'],['acc','正確さ'],['tempo','再現の速さ']];
+const KBASE={span:5,back:4,holdRatio:.85,acc:.85,itiMs:700};
+const K_STEP_MS=620, K_DELAY_MS=3000, K_IDLE_MS=8000;
+let K=null;
+function kGeom(){
+  const size=Math.min(W*.86,H*.56,460),cell=size/3,gap=cell*.14,cx=W/2,cy=H*.54,x0=cx-size/2,y0=cy-size/2;
+  return {cell,gap,blocks:[...Array(9)].map((_,i)=>{const c=i%3,r=(i/3)|0;return {x:x0+c*cell+gap/2,y:y0+r*cell+gap/2,w:cell-gap,h:cell-gap,cx:x0+c*cell+cell/2,cy:y0+r*cell+cell/2};})};
+}
+function kSeq(n){const s=[];while(s.length<n){const i=(Math.random()*9)|0;if(i!==s[s.length-1]&&!(s.length>1&&i===s[s.length-2]))s.push(i);}return s;}
+function kStartPhase(){
+  const p=PHASES[pi],now=performance.now();
+  if(!K||pi===0)K={on:true,glow:Array(9).fill(0),bad:Array(9).fill(0),orb:{x:W/2,y:H*.54,vx:0,vy:0,a:0,tx:W/2,ty:H*.54},trail:[],best:{}};
+  Object.assign(K,{on:true,phase:p,phStart:now,len:p.kind==='delay'?Math.max(3,(K.best.A||3)-1):p.start,trials:0,failAtLen:0,mode:'idle'});
+  run.phases.push({key:p.key,kind:p.kind,startMs:ms(now),endMs:null});
+  run.events.push({t:ms(now),type:'phaseStart',phase:p.key,kind:p.kind});
+  show('trail');$('kcue').textContent='';
+  const el=$('count');let n=3;   // 3・2・1（白い光の遊びと同じ合図）
+  $('trail').appendChild(el);
+  const tick=()=>{if(scene!=='trail')return;el.textContent=n>0?n:'';el.style.transition='none';el.style.opacity=1;el.style.transform='scale(.4)';
+    requestAnimationFrame(()=>{el.style.transition='transform .35s cubic-bezier(.3,1.6,.5,1),opacity .6s .35s';el.style.transform='scale(1)';el.style.opacity=0;});
+    if(n>0){tone(660,150);n--;setTimeout(tick,1000);}else{tone(990,320);$('play').appendChild(el);setTimeout(kTrial,500);}};
+  tick();
+}
+function kDots(){const p=K.phase;$('kdots').innerHTML=Array.from({length:p.maxTrials},(_,i)=>`<i class="${i<K.trials?'on':''}"></i>`).join('');}
+function kTrial(){
+  if(!K||!K.on||scene!=='trail')return;
+  const p=K.phase,now=performance.now();
+  if(K.trials>=p.maxTrials||now-K.phStart>p.capSec*1000){kEndPhase();return;}
+  K.seq=kSeq(K.len);K.pos=0;K.trials++;kDots();K.lastTap=null;K.taps=[];
+  run.events.push({t:ms(now),type:'trialStart',phase:p.key,len:K.len,seq:K.seq.slice()});
+  $('kcue').textContent='光の動きを、よく見ていてください';
+  K.mode='show';K.showI=0;K.showAt=now+500;K.arrived=-1;
+  const g=kGeom(),b=g.blocks[K.seq[0]];K.orb.x=W/2;K.orb.y=H*.54;K.orb.vx=K.orb.vy=0;K.orb.tx=b.cx;K.orb.ty=b.cy;K.trail=[];
+}
+function kFrame(now,dt){
+  if(!K)return;
+  const g=kGeom(),o=K.orb;
+  // 見せる：0.62秒ごとに次のブロックへ。玉はばねで引かれ、少し行き過ぎて戻る（見た目だけ）
+  if(K.mode==='show'){
+    o.a=Math.min(1,o.a+dt*4);
+    if(now>=K.showAt){
+      if(K.showI<K.seq.length){const b=g.blocks[K.seq[K.showI]];o.tx=b.cx;o.ty=b.cy;K.showI++;K.showAt=now+K_STEP_MS;}
+      else{
+        if(K.phase.kind==='delay'){K.mode='hold';K.holdUntil=now+K_DELAY_MS;$('kcue').textContent='そのまま、覚えておいてください';}
+        else kInput(now);
+      }
+    }
+    const tb=K.showI>0?K.seq[K.showI-1]:null;   // 玉がブロックに着いたら、そのブロックがほのかに光る
+    if(tb!=null&&K.arrived!==K.showI-1){const b=g.blocks[tb];if(Math.hypot(o.x-b.cx,o.y-b.cy)<g.cell*.28){K.arrived=K.showI-1;K.glow[tb]=1;tone(SCALE[tb%SCALE.length],200,.12);
+      run.events.push({t:ms(now),type:'showStep',phase:K.phase.key,i:K.showI-1,block:tb});}}
+  }
+  if(K.mode==='hold'){o.a=Math.max(0,o.a-dt*2);if(now>=K.holdUntil)kInput(now);}
+  if(K.mode==='input'){o.a=Math.max(.35,o.a-dt*1.5);if(now-(K.lastTap||K.inputAt)>K_IDLE_MS)kResult(false,now,'idle');}
+  // ばねとブレーキ（見た目だけ。記録には入れない）
+  const k=150,c=2*Math.sqrt(k)*.6;
+  o.vx+=(k*(o.tx-o.x)-c*o.vx)*dt;o.vy+=(k*(o.ty-o.y)-c*o.vy)*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;
+  K.trail.push({x:o.x,y:o.y});if(K.trail.length>40)K.trail.shift();
+  // ブロック：ふだんは静かな紺。光が通ると、ほのかに青く灯って、ゆっくり消える
+  g.blocks.forEach((b,i)=>{
+    K.glow[i]=Math.max(0,K.glow[i]-dt*.9);K.bad[i]=Math.max(0,K.bad[i]-dt*1.5);
+    const r=b.w*.2;ctx.beginPath();ctx.roundRect?ctx.roundRect(b.x,b.y,b.w,b.h,r):ctx.rect(b.x,b.y,b.w,b.h);
+    ctx.fillStyle='rgba(18,28,52,.55)';ctx.fill();
+    const gl=K.glow[i],bd=K.bad[i];
+    if(gl>0||bd>0){const gg=ctx.createRadialGradient(b.cx,b.cy,0,b.cx,b.cy,b.w*.75);
+      gg.addColorStop(0,`rgba(${bd>gl?'255,140,150':'120,200,255'},${.38*Math.max(gl,bd)})`);gg.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.globalCompositeOperation='lighter';ctx.fillStyle=gg;ctx.fill();ctx.globalCompositeOperation='source-over';}
+    ctx.strokeStyle=`rgba(${bd>gl?'255,160,170':'150,215,255'},${.22+.55*Math.max(gl,bd)})`;ctx.lineWidth=1.5;ctx.stroke();
+  });
+  const p=pal('blue','blue',0),r=g.cell*.11;
+  if(o.a>0){drawTrail(K.trail,r,p,o.a);drawOrb(o.x,o.y,r,o.a,p);}
+}
+function kInput(now){K.mode='input';K.inputAt=now;$('kcue').textContent=K.phase.kind==='backward'?'逆の順番で、触れてください':'同じ順番で、触れてください';
+  run.events.push({t:ms(now),type:'inputStart',phase:K.phase.key});K.orb.tx=W/2;K.orb.ty=H*.54;}
+$('trail').addEventListener('pointerdown',e=>{
+  if(!K||K.mode!=='input'||e.target.id==='quit2')return;
+  const g=kGeom(),i=g.blocks.findIndex(b=>e.clientX>=b.x&&e.clientX<=b.x+b.w&&e.clientY>=b.y&&e.clientY<=b.y+b.h);
+  if(i<0)return;
+  const tAbs=e.timeStamp&&e.timeStamp>run.t0?e.timeStamp:performance.now();
+  const want=K.phase.kind==='backward'?K.seq[K.seq.length-1-K.pos]:K.seq[K.pos],ok=i===want;
+  const iti=K.lastTap!=null?Math.round(tAbs-K.lastTap):null;K.lastTap=tAbs;
+  run.events.push({t:ms(tAbs),type:'tap',phase:K.phase.key,block:i,expected:want,pos:K.pos,correct:ok,itiMs:iti,rtFromInputMs:K.pos===0?Math.round(tAbs-K.inputAt):null});
+  const b=g.blocks[i];K.orb.tx=b.cx;K.orb.ty=b.cy;K.orb.a=1;   // 玉は、触れたブロックへ飛んでいく（あなたの分身）
+  if(ok){K.glow[i]=1;tone(SCALE[i%SCALE.length],170,.13);K.pos++;if(K.pos>=K.seq.length)kResult(true,performance.now());}
+  else{K.bad[i]=.8;tone(247,220,.09,'triangle');kResult(false,performance.now());}
+});
+function kResult(ok,now,why){
+  K.mode='wait';const p=K.phase;
+  run.events.push({t:ms(now),type:'trialEnd',phase:p.key,len:K.len,ok,correctItems:K.pos,why:why||null});
+  if(ok){K.best[p.key]=Math.max(K.best[p.key]||0,K.len);K.len++;K.failAtLen=0;$('kcue').textContent='おみごと';
+    setTimeout(()=>{const g=kGeom();g.blocks.forEach((b,i)=>K.glow[i]=.6);[1047,1319].forEach((f,j)=>tone(f,180,.12,'sine',(ac?ac.currentTime:0)+j*.12));},150);
+    setTimeout(kTrial,1300);}
+  else{K.failAtLen++;$('kcue').textContent=K.failAtLen>=2?'ここまでにしましょう':'もう一度、同じ長さで';
+    if(K.failAtLen>=2)setTimeout(kEndPhase,1300);else setTimeout(kTrial,1500);}
+}
+function kEndPhase(){
+  const now=performance.now();run.events.push({t:ms(now),type:'phaseEnd',phase:K.phase.key});run.phases[run.phases.length-1].endMs=ms(now);
+  K.mode='idle';$('kdots').innerHTML='';
+  if(pi<PHASES.length-1)setTimeout(()=>guide(pi+1),700);else{K.on=false;setTimeout(finish,700);}
+}
+function kGuideDemo(t){   // 説明の見本：小さな3×3を、光の玉が渡る
+  const d=document.querySelector('#gDemo div');if(!d)return;const b=d.getBoundingClientRect(),s=22,cx=b.left+b.width/2,cy=b.top+44;
+  ctx.strokeStyle='rgba(150,215,255,.35)';ctx.lineWidth=1;
+  for(let i=0;i<9;i++){const x=cx+((i%3)-1)*s,y=cy+(((i/3)|0)-1)*s;ctx.strokeRect(x-8,y-8,16,16);}
+  const route=pi===1?[8,4,0,2]:[0,4,8,6],f=(t*1.2)%route.length,k=Math.floor(f),e=f-k,a=route[k],bb=route[(k+1)%route.length];
+  const P=i=>[cx+((i%3)-1)*s,cy+(((i/3)|0)-1)*s],[x1,y1]=P(a),[x2,y2]=P(bb),ee=e<.5?2*e*e:1-Math.pow(-2*e+2,2)/2;
+  drawOrb(x1+(x2-x1)*ee,y1+(y2-y1)*ee,4,1,pal('blue','blue',0));
+}
+function kScoreAll(){
+  const E=run.events,te=E.filter(e=>e.type==='trialEnd'),of=k=>te.filter(e=>e.phase===k);
+  const maxOk=k=>{const v=of(k).filter(e=>e.ok).map(e=>e.len);return v.length?Math.max(...v):0;};
+  const sf=maxOk('A'),sb=maxOk('B'),sd=maxOk('C');
+  const items=te.reduce((a,e)=>a+e.len,0),okItems=te.reduce((a,e)=>a+e.correctItems,0);
+  const acc=items?okItems/items:null;
+  const okTrials=new Set(te.filter(e=>e.ok).map(e=>e.t));
+  const itis=E.filter(e=>e.type==='tap'&&e.correct&&e.itiMs!=null).map(e=>e.itiMs);
+  const iti=median(itis);
+  const sc=v=>v==null||!isFinite(v)?null:Math.round(clamp(v,0,200));
+  const scores={
+    span:sc(sf?100*sf/KBASE.span:null),                              // 記憶の広さ：同じ順番でなぞれた、いちばん長い数
+    back:sc(sb?100*sb/KBASE.back:null),                              // 逆たどり：逆の順番でなぞれた、いちばん長い数
+    hold:sc(sf&&sd?100*(sd/sf)/KBASE.holdRatio:null),                // 覚えておく力：少し待っても、どれだけ保てたか
+    acc:sc(acc!=null?100*acc/KBASE.acc:null),                        // 正確さ：なぞった場所と順番が合っていた割合
+    tempo:sc(iti?100*KBASE.itiMs/iti:null),                          // 再現の速さ：思い出しながら次のブロックに触れるまでの間
+  };
+  return {scores,raw:{spanForward:sf,spanBackward:sb,spanDelayed:sd,accuracy:acc,medianItiMs:iti,trials:te.length},base:{...KBASE}};
+}
+
 // ================= やめたとき：どこでやめたかを残す =================
 // 途中でやめた記録は、それ自体が大事な手がかり（どの段の何秒目で離れたか）。端末の中だけに残す
 function quitRun(reason){
   if(!run||run.result)return;
-  const now=performance.now(),p=PHASES[pi];
-  const q={at:new Date().toISOString(),runId:run.id,reason,phase:p.key,secIntoPhase:ph?Math.round((now-ph.start)/100)/10:0,
+  const now=performance.now(),p=PHASES[pi],st=GAME==='kiseki'?K.phStart:(ph&&ph.start);
+  const q={at:new Date().toISOString(),runId:run.id,game:GAME,reason,phase:p.key,secIntoPhase:st?Math.round((now-st)/100)/10:0,
     totalSec:Math.round((now-run.t0)/100)/10,scene,gameVersion:GAME_VERSION};
   run.events.push({t:ms(now),type:'quit',reason,phase:p.key});run.quit=q;
   const qs=store.get('quits',[]);qs.push(q);store.set('quits',qs.slice(-50));store.set('lastRun',run);
-  ph=null;run=null;
+  ph=null;run=null;if(K)K.on=false;
 }
 $('quit').addEventListener('click',()=>{quitRun('button');logo.s=1;logo.a=1;show('home');});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(scene==='play'||scene==='guide')){quitRun('hidden');logo.s=1;logo.a=1;show('home');}});
+$('quit2').addEventListener('click',()=>{quitRun('button');logo.s=1;logo.a=1;show('home');});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(scene==='play'||scene==='guide'||scene==='trail')){quitRun('hidden');logo.s=1;logo.a=1;show('home');}});
 
 // ================= 流れ =================
 let suck=null;
 // JOLiL の紙のQRから来たとき（アドレスの # が jolil）：その日の正式な測定として扱う（試作では見本の結果）
 const fromJolil=location.hash==='#jolil';
-if(fromJolil){$('homeDaily').style.display='none';$('homeJolil').style.display='flex';}
-function begin(mode){tone(880,120);run=newRun();run.mode=mode;suck={t0:performance.now()};show('none');}
+const today=()=>new Date().toLocaleDateString('ja-JP');
+function homeState(){
+  const done=store.get('dailyDone',null)===today();
+  $('homeJolil').style.display=fromJolil?'flex':'none';
+  $('homeDaily').style.display=!fromJolil&&!done?'flex':'none';
+  $('homeDone').style.display=!fromJolil&&done?'flex':'none';
+}
+homeState();
+// 遊びはランダム。ただし同じ遊びが3回続かないように（慣れを防ぐ。変化があった方が頭の体操になる）
+function pickGame(){
+  const g=store.get('lastGames',[]);let pick=Math.random()<.5?'hikari':'kiseki';
+  if(g.length>=2&&g[g.length-1]===g[g.length-2]&&g[g.length-1]===pick)pick=pick==='hikari'?'kiseki':'hikari';
+  store.set('lastGames',[...g,pick].slice(-6));return pick;
+}
+function begin(mode){
+  GAME=pickGame();PHASES=GAME==='kiseki'?KISEKI_PHASES:HIKARI_PHASES;AXES=GAME==='kiseki'?KISEKI_AXES:HIKARI_AXES;
+  if(mode==='daily')store.set('dailyDone',today());   // 1日1回：始めた時点で今日の分とする（途中でやめて引き直すことはできない）
+  tone(880,120);run=newRun();run.mode=mode;suck={t0:performance.now()};show('none');
+}
+// 試作の確かめ用：ロゴの光の玉を3秒のうちに5回触ると、今日の分をもう一度遊べる
+let devTaps=[];
+$('home').addEventListener('pointerdown',e=>{const m=logoM();if(Math.hypot(e.clientX-m.ox,e.clientY-m.oy)>m.r*4)return;
+  const now=performance.now();devTaps=devTaps.filter(t=>now-t<3000);devTaps.push(now);
+  if(devTaps.length>=5){devTaps=[];store.set('dailyDone',null);homeState();tone(1319,200);burst(m.ox,m.oy,pal('blue','blue',0),30);}});
 $('start').addEventListener('click',()=>begin('daily'));
 $('startFormal').addEventListener('click',()=>begin('formal'));
 $('toRec').addEventListener('click',()=>openRec());
+$('toRec2').addEventListener('click',()=>openRec());
+$('toRec3').addEventListener('click',()=>{radarAnim=null;openRec();});
 $('seeJolil').addEventListener('click',()=>{openRec();showJolil();setTimeout(()=>$('jolilCard').scrollIntoView({behavior:'smooth'}),50);});
 $('jolilDemo').addEventListener('click',showJolil);
-$('recHome').addEventListener('click',()=>{logo.s=1;logo.a=1;show('home');});
-$('again').addEventListener('click',()=>{radarAnim=null;run=newRun();guide(0);});
-$('toHome').addEventListener('click',()=>{radarAnim=null;logo.s=1;logo.a=1;show('home');});
+$('recHome').addEventListener('click',()=>{logo.s=1;logo.a=1;homeState();show('home');});
+$('toHome').addEventListener('click',()=>{radarAnim=null;logo.s=1;logo.a=1;homeState();show('home');});
 
 // ================= 毎こま =================
 let last=performance.now();
@@ -595,11 +779,13 @@ function frame(now){
       ctx.restore();
     }
   }
-  if(scene==='guide'){   // 説明の見本の玉：白で生まれて、色に染まる（本番と同じ光）
+  if(scene==='guide'&&GAME==='kiseki')kGuideDemo(t);
+  if(scene==='guide'&&GAME!=='kiseki'){   // 説明の見本の玉：白で生まれて、色に染まる（本番と同じ光）
     document.querySelectorAll('#gDemo div').forEach((d,i)=>{const b=d.getBoundingClientRect(),cyc=(t*1000+i*300)%2600,kk=d.dataset.a===d.dataset.b?0:clamp((cyc-900)/150);
       drawOrb(b.left+b.width/2,b.top+44+Math.sin(t*2+i)*4,orbSize()*1.15,1,pal(d.dataset.a,d.dataset.b,kk));});
   }
   if(scene==='play'){phaseUpdate(now,dt);phaseDraw(now);}
+  if(scene==='trail')kFrame(now,dt);
   drawParts(dt);
   drawVignette();
   if(scene==='result')radarStep(now);
