@@ -270,7 +270,7 @@ function drawLogo(m,t,dt){
 // ② 白は「すぐ触れて」の合図。多くは「触れる色」に染まり、ときどき触れる前に「触れない色」に染まる → 手を止める
 //    染まるまでの遅れは、その人に合わせて動かす（止められたら遅く＝難しく、止められなければ早く＝易しく）
 // ③ ②のまま、ルール（どちらの色に触れるか）が不意に何度か入れ替わる
-const GAME_VERSION='0.7.0', SCORING_VERSION='0.7.0-仮';
+const GAME_VERSION='0.7.1', SCORING_VERSION='0.7.0-仮';
 // 12-18 若「慣れるから、光の軌跡と白い光の遊びを、ランダムで出す」「1日1回」「『頭の測定』は頭が悪いみたい → 脳のはたらきチェック／頭の体操」
 // 12-17 23:46 若「エフェクトはそのまま、時間だけ少しだけ甘めに」→ 色が出てからの猶予 +0.1秒、ペースの下限 +0.2秒、叱らない時間 +0.05秒
 // 12-17 若「白を急いで押せたのに、赤になりかけで押してダメ扱いは……」→ ①変わった直後0.2秒は叱らない ②ぱっと変わる ③待つと損をする
@@ -583,7 +583,7 @@ const KISEKI_PHASES=[
 ];
 const KISEKI_AXES=[['span','記憶の広さ'],['back','逆たどり'],['hold','覚えておく力'],['acc','正確さ'],['tempo','再現の速さ']];
 const KBASE={span:5,back:4,holdRatio:.85,acc:.85,itiMs:700};
-const K_STEP_MS=620, K_DELAY_MS=3000, K_IDLE_MS=8000;
+const K_STEP_MS=720, K_DELAY_MS=3000, K_IDLE_MS=8000;
 let K=null;
 function kGeom(){
   const size=Math.min(W*.86,H*.56,460),cell=size/3,gap=cell*.14,cx=W/2,cy=H*.54,x0=cx-size/2,y0=cy-size/2;
@@ -612,39 +612,60 @@ function kTrial(){
   K.seq=kSeq(K.len);K.pos=0;K.trials++;kDots();K.lastTap=null;K.taps=[];
   run.events.push({t:ms(now),type:'trialStart',phase:p.key,len:K.len,seq:K.seq.slice()});
   $('kcue').textContent='光の動きを、よく見ていてください';
-  K.mode='show';K.showI=0;K.showAt=now+500;K.arrived=-1;
-  const g=kGeom(),b=g.blocks[K.seq[0]];K.orb.x=W/2;K.orb.y=H*.54;K.orb.vx=K.orb.vy=0;K.orb.tx=b.cx;K.orb.ty=b.cy;K.trail=[];
+  K.mode='show';K.showI=0;K.showAt=now+500;K.fl=null;K.trail=[];
+  const b=kGeom().blocks[K.seq[0]];K.orb.x=b.cx;K.orb.y=b.cy;K.orb.a=0;   // 玉は最初のブロックの上に灯る（真ん中から飛んでこない）
 }
+// 12-18 若「まっすぐ飛ぶと、上へ行くとき真ん中も通って分かりにくい」→ ブロックの上を越えるように山なりに飛ぶ。
+//   飛んでいる間は光を少し弱め、着いたときに強く光る。着いたブロックと、触れたブロックは、ぷくっと膨らむ
+function kFly(o,to,now){
+  const g=kGeom(),cx=W/2,cy=H*.54,mx=(o.x+to.x)/2,my=(o.y+to.y)/2,dx=to.x-o.x,dy=to.y-o.y,d=Math.hypot(dx,dy)||1;
+  let nx=-dy/d,ny=dx/d;                                    // 飛ぶ向きに直角な向きへふくらませる
+  if((mx-cx)*nx+(my-cy)*ny<0||(Math.abs(mx-cx)<1&&Math.abs(my-cy)<1&&ny>0)){nx=-nx;ny=-ny;}   // 盤の外側（真ん中から離れる側）へ
+  // まっすぐだと別のブロックの上を通るときは、盤の外まで大きく回り込む（画面からはみ出さない範囲で）
+  const cross=g.blocks.some(bb=>{if(Math.hypot(bb.cx-o.x,bb.cy-o.y)<4||Math.hypot(bb.cx-to.x,bb.cy-to.y)<4)return false;
+    const t=clamp(((bb.cx-o.x)*dx+(bb.cy-o.y)*dy)/(d*d));return Math.hypot(o.x+dx*t-bb.cx,o.y+dy*t-bb.cy)<g.cell*.45;});
+  let h=Math.max(g.cell*.18,d*.15);
+  if(cross){const edge=g.cell*1.75,limX=W/2-g.cell*.25,limY=Math.min(cy-70,H-cy-30);
+    while(h<g.cell*3){const ax=mx+nx*h-cx,ay=my+ny*h-cy;if(Math.abs(ax)>edge||Math.abs(ay)>edge)break;if(Math.abs(ax)>limX||Math.abs(ay)>limY)break;h+=g.cell*.05;}}
+  K.fl={x0:o.x,y0:o.y,x1:to.x,y1:to.y,cx:mx+nx*h*2,cy:my+ny*h*2,t0:now,dur:Math.min(cross?560:420,240+d*.6),block:to.block,arrived:false,dim:cross?.6:.4};
+}
+function kPop(i,amt=2.8){K.sv[i]+=amt;}
 function kFrame(now,dt){
   if(!K)return;
   const g=kGeom(),o=K.orb;
-  // 見せる：0.62秒ごとに次のブロックへ。玉はばねで引かれ、少し行き過ぎて戻る（見た目だけ）
-  if(K.mode==='show'){
-    o.a=Math.min(1,o.a+dt*4);
-    if(now>=K.showAt){
-      if(K.showI<K.seq.length){const b=g.blocks[K.seq[K.showI]];o.tx=b.cx;o.ty=b.cy;K.showI++;K.showAt=now+K_STEP_MS;}
-      else{
-        if(K.phase.kind==='delay'){K.mode='hold';K.holdUntil=now+K_DELAY_MS;$('kcue').textContent='そのまま、覚えておいてください';}
-        else kInput(now);
-      }
+  if(!K.sz){K.sz=Array(9).fill(0);K.sv=Array(9).fill(0);}
+  if(K.mode==='show'&&now>=K.showAt){
+    if(K.showI<K.seq.length){
+      const i=K.seq[K.showI],b=g.blocks[i];
+      if(K.showI===0){o.x=b.cx;o.y=b.cy;K.fl={x0:b.cx,y0:b.cy,x1:b.cx,y1:b.cy,cx:b.cx,cy:b.cy,t0:now-1,dur:1,block:i,arrived:false,dim:0};}
+      else kFly(o,{x:b.cx,y:b.cy,block:i},now);
+      K.showI++;K.showAt=now+K_STEP_MS;
+    }else if(!K.fl||K.fl.arrived){
+      if(K.phase.kind==='delay'){K.mode='hold';K.holdUntil=now+K_DELAY_MS;$('kcue').textContent='そのまま、覚えておいてください';}
+      else kInput(now);
     }
-    const tb=K.showI>0?K.seq[K.showI-1]:null;   // 玉がブロックに着いたら、そのブロックがほのかに光る
-    if(tb!=null&&K.arrived!==K.showI-1){const b=g.blocks[tb];if(Math.hypot(o.x-b.cx,o.y-b.cy)<g.cell*.28){K.arrived=K.showI-1;K.glow[tb]=1;tone(SCALE[tb%SCALE.length],200,.12);
-      run.events.push({t:ms(now),type:'showStep',phase:K.phase.key,i:K.showI-1,block:tb});}}
+  }
+  // 飛ぶ：山なりの道すじの上を進む。両端で強く、途中は少し弱く光る
+  if(K.fl){
+    const f=K.fl,t=clamp((now-f.t0)/f.dur),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2,u=1-e;
+    o.x=u*u*f.x0+2*u*e*f.cx+e*e*f.x1;o.y=u*u*f.y0+2*u*e*f.cy+e*e*f.y1;
+    const base=K.mode==='show'?1:.85;o.a=base*(1-f.dim*Math.sin(Math.PI*t));
+    if(t>=1&&!f.arrived){f.arrived=true;
+      if(K.mode==='show'){K.glow[f.block]=1;kPop(f.block);tone(SCALE[f.block%SCALE.length],200,.12);
+        run.events.push({t:ms(now),type:'showStep',phase:K.phase.key,i:K.showI-1,block:f.block});}}
   }
   if(K.mode==='hold'){o.a=Math.max(0,o.a-dt*2);if(now>=K.holdUntil)kInput(now);}
-  if(K.mode==='input'){o.a=Math.max(.35,o.a-dt*1.5);if(now-(K.lastTap||K.inputAt)>K_IDLE_MS)kResult(false,now,'idle');}
-  // ばねとブレーキ（見た目だけ。記録には入れない）
-  const k=150,c=2*Math.sqrt(k)*.6;
-  o.vx+=(k*(o.tx-o.x)-c*o.vx)*dt;o.vy+=(k*(o.ty-o.y)-c*o.vy)*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;
+  if(K.mode==='input'){if(K.fl&&K.fl.arrived)o.a=Math.max(.35,o.a-dt*1.2);if(now-(K.lastTap||K.inputAt)>K_IDLE_MS)kResult(false,now,'idle');}
   K.trail.push({x:o.x,y:o.y});if(K.trail.length>40)K.trail.shift();
-  // ブロック：ふだんは静かな紺。光が通ると、ほのかに青く灯って、ゆっくり消える
+  // ブロック：ふだんは静かな紺。光が着くと、ほのかに青く灯ってゆっくり消え、ぷくっと膨らんで戻る（ばねは見た目だけ）
   g.blocks.forEach((b,i)=>{
     K.glow[i]=Math.max(0,K.glow[i]-dt*.9);K.bad[i]=Math.max(0,K.bad[i]-dt*1.5);
-    const r=b.w*.2;ctx.beginPath();ctx.roundRect?ctx.roundRect(b.x,b.y,b.w,b.h,r):ctx.rect(b.x,b.y,b.w,b.h);
+    K.sv[i]+=(-260*K.sz[i]-15*K.sv[i])*dt;K.sz[i]+=K.sv[i]*dt;
+    const sc=1+clamp(K.sz[i],-.08,.2),w=b.w*sc,h=b.h*sc,x=b.cx-w/2,y=b.cy-h/2,r=w*.2;
+    ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);
     ctx.fillStyle='rgba(18,28,52,.55)';ctx.fill();
     const gl=K.glow[i],bd=K.bad[i];
-    if(gl>0||bd>0){const gg=ctx.createRadialGradient(b.cx,b.cy,0,b.cx,b.cy,b.w*.75);
+    if(gl>0||bd>0){const gg=ctx.createRadialGradient(b.cx,b.cy,0,b.cx,b.cy,w*.75);
       gg.addColorStop(0,`rgba(${bd>gl?'255,140,150':'120,200,255'},${.38*Math.max(gl,bd)})`);gg.addColorStop(1,'rgba(0,0,0,0)');
       ctx.globalCompositeOperation='lighter';ctx.fillStyle=gg;ctx.fill();ctx.globalCompositeOperation='source-over';}
     ctx.strokeStyle=`rgba(${bd>gl?'255,160,170':'150,215,255'},${.22+.55*Math.max(gl,bd)})`;ctx.lineWidth=1.5;ctx.stroke();
@@ -653,7 +674,7 @@ function kFrame(now,dt){
   if(o.a>0){drawTrail(K.trail,r,p,o.a);drawOrb(o.x,o.y,r,o.a,p);}
 }
 function kInput(now){K.mode='input';K.inputAt=now;$('kcue').textContent=K.phase.kind==='backward'?'逆の順番で、触れてください':'同じ順番で、触れてください';
-  run.events.push({t:ms(now),type:'inputStart',phase:K.phase.key});K.orb.tx=W/2;K.orb.ty=H*.54;}
+  run.events.push({t:ms(now),type:'inputStart',phase:K.phase.key});}
 $('trail').addEventListener('pointerdown',e=>{
   if(!K||K.mode!=='input'||e.target.id==='quit2')return;
   const g=kGeom(),i=g.blocks.findIndex(b=>e.clientX>=b.x&&e.clientX<=b.x+b.w&&e.clientY>=b.y&&e.clientY<=b.y+b.h);
@@ -662,7 +683,7 @@ $('trail').addEventListener('pointerdown',e=>{
   const want=K.phase.kind==='backward'?K.seq[K.seq.length-1-K.pos]:K.seq[K.pos],ok=i===want;
   const iti=K.lastTap!=null?Math.round(tAbs-K.lastTap):null;K.lastTap=tAbs;
   run.events.push({t:ms(tAbs),type:'tap',phase:K.phase.key,block:i,expected:want,pos:K.pos,correct:ok,itiMs:iti,rtFromInputMs:K.pos===0?Math.round(tAbs-K.inputAt):null});
-  const b=g.blocks[i];K.orb.tx=b.cx;K.orb.ty=b.cy;K.orb.a=1;   // 玉は、触れたブロックへ飛んでいく（あなたの分身）
+  const b=g.blocks[i];kFly(K.orb,{x:b.cx,y:b.cy,block:i},performance.now());K.fl.dur=Math.min(K.fl.dur,300);kPop(i,2.4);   // 玉は、触れたブロックへ飛んでいく（あなたの分身）
   if(ok){K.glow[i]=1;tone(SCALE[i%SCALE.length],170,.13);K.pos++;if(K.pos>=K.seq.length)kResult(true,performance.now());}
   else{K.bad[i]=.8;tone(247,220,.09,'triangle');kResult(false,performance.now());}
 });
@@ -670,7 +691,7 @@ function kResult(ok,now,why){
   K.mode='wait';const p=K.phase;
   run.events.push({t:ms(now),type:'trialEnd',phase:p.key,len:K.len,ok,correctItems:K.pos,why:why||null});
   if(ok){K.best[p.key]=Math.max(K.best[p.key]||0,K.len);K.len++;K.failAtLen=0;$('kcue').textContent='おみごと';
-    setTimeout(()=>{const g=kGeom();g.blocks.forEach((b,i)=>K.glow[i]=.6);[1047,1319].forEach((f,j)=>tone(f,180,.12,'sine',(ac?ac.currentTime:0)+j*.12));},150);
+    setTimeout(()=>{const g=kGeom();g.blocks.forEach((b,i)=>{K.glow[i]=.6;kPop(i,1.2);});[1047,1319].forEach((f,j)=>tone(f,180,.12,'sine',(ac?ac.currentTime:0)+j*.12));},150);
     setTimeout(kTrial,1300);}
   else{K.failAtLen++;$('kcue').textContent=K.failAtLen>=2?'ここまでにしましょう':'もう一度、同じ長さで';
     if(K.failAtLen>=2)setTimeout(kEndPhase,1300);else setTimeout(kTrial,1500);}
