@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>MEMoL 光の遊び</title>
-<meta name="claude:search" content="MEMoL は、夜空のような画面で光の玉と遊ぶ、1日1回2〜3分の頭の体操です。日によって、白い光に触れて色の変化やルールの入れ替わりに合わせて手を出したり止めたりする遊びと、3×3のブロックを渡る光の玉の順番を覚えてなぞる遊びのどちらかが出ます。最後に五つの力を、うねりながら形になる五角形のレーダーチャートで示し、遊んだ日ごとに夜空の星が増えていきます。重心動揺アプリ JOLiL と同じ光の玉の見た目です。">
+<meta name="claude:search" content="MEMoL と Oral は、夜空のような画面で光の玉と遊ぶ、1日1回の頭とお口の体操の試作です。MEMoL では白い光の色の変化に合わせて手を出したり止めたりする遊びと、3×3のブロックを渡る光の順番を覚える遊びが日替わりで出て、五つの力を五角形のレーダーで示します。右下のロゴを押すと二つの光の玉がくるりと入れ替わり、Oral では「ぱ・た・か・ら」の声を聞き分けて光が応える試しができます。">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#02060d">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -40,10 +40,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 #home{justify-content:flex-end;padding-bottom:max(9vh,env(safe-area-inset-bottom))}
 #home .sub{color:var(--t);font-size:clamp(16px,3.6vw,20px);margin-bottom:28px;text-align:center}
 #home .btn{min-width:260px}
-#home .note{color:var(--q);font-size:13px;margin-top:22px;text-align:center}
+#home .note{margin-bottom:58px;color:var(--q);font-size:13px;margin-top:22px;text-align:center}
 </style>
 <section class="scr on" id="home">
-  <div class="sub">光の玉と、すこし遊びましょう<br><span style="color:var(--s);font-size:.85em">2〜3分ほどです</span></div>
+  <div class="sub" id="homeSub">光の玉と、すこし遊びましょう<br><span style="color:var(--s);font-size:.85em">2〜3分ほどです</span></div>
+  <div id="homeOral" style="display:none;flex-direction:column;gap:14px;align-items:center;text-align:center">
+    <button class="btn" id="voiceGo">声の聞き分けを試す</button>
+    <div style="color:var(--s);font-size:14px">「今日の口の体操」は、ただいま作っているところです</div>
+  </div>
   <div id="homeDone" style="display:none;flex-direction:column;gap:14px;align-items:center;text-align:center">
     <div style="font-size:clamp(17px,4.2vw,21px);line-height:1.6">今日の頭の体操は、もう済みました。<br>また明日、光に会いに来てください</div>
     <button class="btn ghost" id="toRec2">わたしの記録</button>
@@ -59,6 +63,35 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div style="color:var(--warn,#ffd08a);font-size:13px">試作のため、結果は見本です</div>
   </div>
   <div class="note">試作です。結果はこの端末の中だけに残り、どこにも送りません。点数の基準は仮のものです。</div>
+  <button id="swapBtn" aria-label="もう一つの遊びに切り替える" style="position:fixed;background:transparent;border:0;border-radius:20px;z-index:3"></button>
+</section>
+
+<style>
+#voice{justify-content:flex-start;text-align:center;gap:8px;overflow-y:auto}
+#voice>*{flex-shrink:0}
+#vTop{height:clamp(120px,22vh,190px)}
+#vPrompt{font-size:clamp(20px,5vw,28px);font-weight:700;min-height:2.6em;line-height:1.35;text-wrap:balance}
+#vRow{display:flex;gap:clamp(12px,4vw,28px);justify-content:center;margin:14px 0 8px}
+.vc{width:clamp(64px,18vw,86px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:clamp(26px,7vw,34px);font-weight:700;color:#e8f6ff;
+  border:1.5px solid rgba(150,215,255,.35);background:rgba(18,28,52,.45);transition:border-color .2s}
+.vc.target{border-color:rgba(255,230,160,.9);box-shadow:0 0 18px rgba(255,220,140,.35)}
+#vStat{color:var(--t);font-size:14.5px;min-height:3.2em;line-height:1.55;width:min(520px,100%)}
+#vStat b{color:var(--h)}
+#vActs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+#vActs button{min-height:46px;border-radius:23px;border:1px solid rgba(140,210,255,.3);background:rgba(20,50,90,.4);padding:0 16px;font-size:15px;color:var(--h)}
+#vNote{color:var(--q);font-size:12.5px;width:min(520px,100%);margin-top:6px}
+</style>
+<section class="scr" id="voice">
+  <div id="vTop"></div>
+  <div id="vPrompt">声を出すと、光が応えます</div>
+  <div id="vRow"><div class="vc" data-k="pa">ぱ</div><div class="vc" data-k="ta">た</div><div class="vc" data-k="ka">か</div><div class="vc" data-k="ra">ら</div></div>
+  <div id="vStat"></div>
+  <div id="vActs">
+    <button id="vMic">マイクを使う</button><button id="vCal" style="display:none">声を覚える（やり直し）</button>
+    <button id="vQuiz" style="display:none">お題を出す</button><button id="vFree" style="display:none">自由に話す</button>
+    <button id="vCopy" style="display:none">記録を写す</button><button id="vBack">もどる</button>
+  </div>
+  <div id="vNote">試作です。声は端末の中でだけ聞き分け、録音もせず、どこにも送りません。マイクは、Claude の画面の中では使えないことがあります。</div>
 </section>
 
 <style>
@@ -244,7 +277,60 @@ function drawParts(dt){
 
 // ================= ロゴ「MEMoL」：小文字 o に光の玉が宿る =================
 const LOGO_FONT=fs=>`800 ${fs}px "Segoe UI","Open Sans","Arial Rounded MT Bold",Arial,sans-serif`;
-const logo={s:1,a:1,orb:{x:0,y:0,vx:0,vy:0,ready:false},trail:[]};
+const logo={s:1,a:1,orb:{x:0,y:0,vx:0,vy:0,ready:false},trail:[],trail2:[]};
+// 12-18 若「メモルとオラルは同じ画面。メモルの右下にオラルのロゴと光の玉。押すと二つの光の玉がローテーションするように回って入れ替わり、題名が変わる」
+let APP=location.hash==='#oral'?'oral':'memol';
+const LOGOS={memol:{pre:'MEM',glyph:'o',post:'L'},oral:{pre:'',glyph:'O',post:'ral'}};   // MEMoL は小文字 o、Oral は大文字 O に光の玉が宿る
+function logoGeom(app,fs,ax,base,align){
+  ctx.font=LOGO_FONT(fs);const L=LOGOS[app];
+  const wp=L.pre?ctx.measureText(L.pre).width:0,wg=ctx.measureText(L.glyph).width,wq=ctx.measureText(L.post).width;
+  const h=app==='memol'?(ctx.measureText('x').actualBoundingBoxAscent||fs*.54):(ctx.measureText('O').actualBoundingBoxAscent||fs*.72);
+  const tot=wp+wg+wq,x0=align==='right'?ax-tot:ax-tot/2;
+  return {app,fs,L,x0,base,wp,wg,tot,ox:x0+wp+wg/2,oy:base-h/2,r:Math.max(3,(h/2)/1.375),cx:x0+tot/2,cy:base-fs*.36};
+}
+function mainGeom(app){const fs=Math.min(W*.2,H*.28,220);return logoGeom(app,fs,W/2,H*.38+fs*.36,'center');}
+function cornerGeom(app){const fs=clamp(Math.min(W,H)*.065,22,34);return logoGeom(app,fs,W-22,H-26,'right');}
+function drawLogoText(g,alpha,scale=1){
+  if(alpha<=.01)return;
+  ctx.save();ctx.globalAlpha=clamp(alpha);ctx.translate(g.cx,g.cy);ctx.scale(scale,scale);ctx.translate(-g.cx,-g.cy);
+  ctx.font=LOGO_FONT(g.fs);ctx.textBaseline='alphabetic';ctx.fillStyle='#e6f3ff';ctx.shadowColor='rgba(79,195,255,.45)';ctx.shadowBlur=g.fs*.12;
+  if(g.L.pre)ctx.fillText(g.L.pre,g.x0,g.base);ctx.fillText(g.L.post,g.x0+g.wp+g.wg,g.base);ctx.restore();
+}
+let swap=null,mainOrbPos={x:0,y:0};
+function drawHomeLogos(t,dt){
+  const other=APP==='memol'?'oral':'memol',M=mainGeom(APP),C=cornerGeom(other),p=pal('blue','blue',0),o=logo.orb;
+  if(swap){
+    // くるりと入れ替わる：二つの玉が、互いの真ん中を軸に半回転して位置を交換する
+    const k=clamp((performance.now()-swap.t0)/1000),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,th=Math.PI*e;
+    const A=swap.A,B=swap.B,mx=(A.x+B.x)/2,my=(A.y+B.y)/2,rot=(q)=>{const dx=q.x-mx,dy=q.y-my;return {x:mx+dx*Math.cos(th)-dy*Math.sin(th),y:my+dx*Math.sin(th)+dy*Math.cos(th)};};
+    // 回りながら、行き先（新しい題名の玉の位置、新しい控えの玉の位置）へぴたりと着くように少しずつ寄せる
+    const nM=swap.newMain,nC=swap.newCorner,a0=rot(A),b0=rot(B);
+    const a={x:a0.x+(nC.ox-B.x)*e,y:a0.y+(nC.oy-B.y)*e},b={x:b0.x+(nM.ox-A.x)*e,y:b0.y+(nM.oy-A.y)*e};
+    const ra=A.r+(nC.r-A.r)*e,rb=B.r+(nM.r-B.r)*e;
+    drawLogoText(swap.oldMain,1-2*k);drawLogoText(swap.oldCorner,1-2*k);drawLogoText(swap.newMain,2*k-1);drawLogoText(swap.newCorner,2*k-1);
+    logo.trail.push(a);logo.trail2.push(b);if(logo.trail.length>30)logo.trail.shift();if(logo.trail2.length>30)logo.trail2.shift();
+    drawTrail(logo.trail,ra,p,1);drawTrail(logo.trail2,rb,p,1);drawOrb(a.x,a.y,ra,1,p);drawOrb(b.x,b.y,rb,1,p);
+    mainOrbPos=e<.5?a:b;
+    if(k>=1){o.x=b.x;o.y=b.y;o.vx=o.vy=0;logo.trail=[];logo.trail2=[];swap=null;}
+    return;
+  }
+  drawLogoText(M,logo.a,logo.s);
+  const tx=M.ox+Math.sin(t*.9)*M.r*.25,ty=M.oy+Math.cos(t*1.3)*M.r*.2;
+  if(!o.ready){o.x=tx;o.y=ty;o.ready=true;}
+  o.vx+=(26*(tx-o.x)-6.5*o.vx)*dt;o.vy+=(26*(ty-o.y)-6.5*o.vy)*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;   // ばねとブレーキ（見た目だけ）
+  const sx=M.cx+(o.x-M.cx)*logo.s,sy=M.cy+(o.y-M.cy)*logo.s;
+  logo.trail.push({x:sx,y:sy});if(logo.trail.length>40)logo.trail.shift();
+  drawTrail(logo.trail,M.r*logo.s,p,logo.a);drawOrb(sx,sy,M.r*logo.s,clamp(logo.a),p);mainOrbPos={x:sx,y:sy};
+  if(scene==='home'&&!suck){drawLogoText(C,.85);drawOrb(C.ox,C.oy,C.r*(1+.08*Math.sin(t*2.2)),.9,p);
+    const bt=$('swapBtn').style;bt.left=(C.x0-10)+'px';bt.top=(C.base-C.fs-8)+'px';bt.width=(C.tot+20)+'px';bt.height=(C.fs+20)+'px';}
+}
+function doSwap(){
+  if(swap)return;const other=APP==='memol'?'oral':'memol';
+  const oM=mainGeom(APP),oC=cornerGeom(other),nM=mainGeom(other),nC=cornerGeom(APP);
+  swap={t0:performance.now(),A:{x:mainOrbPos.x||oM.ox,y:mainOrbPos.y||oM.oy,r:oM.r},B:{x:oC.ox,y:oC.oy,r:oC.r},oldMain:oM,oldCorner:oC,newMain:nM,newCorner:nC};
+  logo.trail=[];logo.trail2=[];tone(784,160,.12);setTimeout(()=>tone(1047,220,.12),180);
+  APP=other;homeState();
+}
 function logoM(){
   const fs=Math.min(W*.2,H*.28,220);ctx.font=LOGO_FONT(fs);
   const wMEM=ctx.measureText('MEM').width,wo=ctx.measureText('o').width,wL=ctx.measureText('L').width;
@@ -270,7 +356,7 @@ function drawLogo(m,t,dt){
 // ② 白は「すぐ触れて」の合図。多くは「触れる色」に染まり、ときどき触れる前に「触れない色」に染まる → 手を止める
 //    染まるまでの遅れは、その人に合わせて動かす（止められたら遅く＝難しく、止められなければ早く＝易しく）
 // ③ ②のまま、ルール（どちらの色に触れるか）が不意に何度か入れ替わる
-const GAME_VERSION='0.7.1', SCORING_VERSION='0.7.0-仮';
+const GAME_VERSION='0.8.1', SCORING_VERSION='0.7.0-仮';
 // 12-18 若「慣れるから、光の軌跡と白い光の遊びを、ランダムで出す」「1日1回」「『頭の測定』は頭が悪いみたい → 脳のはたらきチェック／頭の体操」
 // 12-17 23:46 若「エフェクトはそのまま、時間だけ少しだけ甘めに」→ 色が出てからの猶予 +0.1秒、ペースの下限 +0.2秒、叱らない時間 +0.05秒
 // 12-17 若「白を急いで押せたのに、赤になりかけで押してダメ扱いは……」→ ①変わった直後0.2秒は叱らない ②ぱっと変わる ③待つと損をする
@@ -655,7 +741,9 @@ function kFrame(now,dt){
         run.events.push({t:ms(now),type:'showStep',phase:K.phase.key,i:K.showI-1,block:f.block});}}
   }
   if(K.mode==='hold'){o.a=Math.max(0,o.a-dt*2);if(now>=K.holdUntil)kInput(now);}
-  if(K.mode==='input'){if(K.fl&&K.fl.arrived)o.a=Math.max(.35,o.a-dt*1.2);if(now-(K.lastTap||K.inputAt)>K_IDLE_MS)kResult(false,now,'idle');}
+  // 12-18 若「答える番になったとき、玉が最後の場所に残っていると紛らわしい」→ 答える番では玉はいったん消え、最初に触れた瞬間にそこへ現れる
+  //   （最初のブロックの上に置いておくと、一つ目の答えを教えてしまうため）
+  if(K.mode==='input'){if(K.lastTap==null)o.a=Math.max(0,o.a-dt*3);else if(K.fl&&K.fl.arrived)o.a=Math.max(.35,o.a-dt*1.2);if(now-(K.lastTap||K.inputAt)>K_IDLE_MS)kResult(false,now,'idle');}
   K.trail.push({x:o.x,y:o.y});if(K.trail.length>40)K.trail.shift();
   // ブロック：ふだんは静かな紺。光が着くと、ほのかに青く灯ってゆっくり消え、ぷくっと膨らんで戻る（ばねは見た目だけ）
   g.blocks.forEach((b,i)=>{
@@ -683,7 +771,10 @@ $('trail').addEventListener('pointerdown',e=>{
   const want=K.phase.kind==='backward'?K.seq[K.seq.length-1-K.pos]:K.seq[K.pos],ok=i===want;
   const iti=K.lastTap!=null?Math.round(tAbs-K.lastTap):null;K.lastTap=tAbs;
   run.events.push({t:ms(tAbs),type:'tap',phase:K.phase.key,block:i,expected:want,pos:K.pos,correct:ok,itiMs:iti,rtFromInputMs:K.pos===0?Math.round(tAbs-K.inputAt):null});
-  const b=g.blocks[i];kFly(K.orb,{x:b.cx,y:b.cy,block:i},performance.now());K.fl.dur=Math.min(K.fl.dur,300);kPop(i,2.4);   // 玉は、触れたブロックへ飛んでいく（あなたの分身）
+  const b=g.blocks[i],tn=performance.now();
+  if(K.pos===0){K.orb.x=b.cx;K.orb.y=b.cy;K.orb.a=1;K.trail=[];K.fl={x0:b.cx,y0:b.cy,x1:b.cx,y1:b.cy,cx:b.cx,cy:b.cy,t0:tn-1,dur:1,block:i,arrived:true,dim:0};}   // 最初に触れた瞬間、そこに玉が現れる
+  else{kFly(K.orb,{x:b.cx,y:b.cy,block:i},tn);K.fl.dur=Math.min(K.fl.dur,300);}   // 二つ目からは、触れたブロックへ飛んでいく（あなたの分身）
+  kPop(i,2.4);
   if(ok){K.glow[i]=1;tone(SCALE[i%SCALE.length],170,.13);K.pos++;if(K.pos>=K.seq.length)kResult(true,performance.now());}
   else{K.bad[i]=.8;tone(247,220,.09,'triangle');kResult(false,performance.now());}
 });
@@ -729,6 +820,119 @@ function kScoreAll(){
   return {scores,raw:{spanForward:sf,spanBackward:sb,spanDelayed:sd,accuracy:acc,medianItiMs:iti,trials:te.length},base:{...KBASE}};
 }
 
+// ================= Oral：声の聞き分けの試し（試作）=================
+// 12-18 ChatGPT・若「まず4音（ぱ・た・か・ら）をその場で聞き分け、丸が即座に膨らむ試作を」
+// 作り：声の出はじめ（音が急に大きくなった瞬間）をつかみ、そこから約23ミリ秒の音の響きを8つの帯の強さに分ける。
+//   ぱは低くこもり、たは高く鋭く、かはその中ほど、らは破裂せずなめらか、という違いを、その人の声で覚えて見分ける。
+//   録音はしない。響きの数字だけを端末の中で使う
+const VK=['pa','ta','ka','ra'],VJ={pa:'ぱ',ta:'た',ka:'か',ra:'ら'},V_CAL_N=3;
+const V={on:false,mode:'idle',ring:new Float32Array(16384),n:0,floor:.002,rms:0,level:0,state:'idle',lastOn:0,cap:null,
+  cal:{},calI:0,model:null,quiz:null,tally:{},log:[],pulse:{pa:0,ta:0,ka:0,ra:0},ripples:[],lat:[]};
+function openVoice(){show('voice');vMsg('声を出すと、光が応えます');vStat('');
+  $('vMic').style.display=V.on?'none':'';['vCal','vQuiz','vFree','vCopy'].forEach(id=>$(id).style.display=V.on&&V.model?'':'none');if(V.on)$('vCal').style.display='';}
+function vMsg(h){$('vPrompt').innerHTML=h;}
+function vStat(h){$('vStat').innerHTML=h;}
+async function vStart(){
+  try{
+    V.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  }catch(e){vMsg('マイクを使えませんでした');vStat('この画面ではマイクが許されていないか、許可が出ていません。<br>GitHub に置いた MEMoL のページで開き、「マイクの使用」を許可してください。');return;}
+  try{
+    V.ac=new (window.AudioContext||window.webkitAudioContext)();await V.ac.resume();V.sr=V.ac.sampleRate;
+    const src=V.ac.createMediaStreamSource(V.stream),pr=V.ac.createScriptProcessor(512,1,1);
+    pr.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);e.outputBuffer.getChannelData(0).fill(0);vBuf(x);};
+    src.connect(pr);pr.connect(V.ac.destination);V.pr=pr;V.on=true;
+  }catch(e){vMsg('音の仕組みを始められませんでした');vStat(String(e.message||e));return;}
+  $('vMic').style.display='none';$('vCal').style.display='';vCalibrate();
+}
+// 512サンプル（約11ミリ秒）ごとに呼ばれる
+function vBuf(x){
+  let s=0;for(let i=0;i<x.length;i++){s+=x[i]*x[i];V.ring[(V.n+i)&16383]=x[i];}
+  const rms=Math.sqrt(s/x.length),now=performance.now();V.n+=x.length;V.rms=rms;
+  V.level=rms>V.level?V.level+(rms-V.level)*.6:V.level+(rms-V.level)*.08;   // 見た目用：すばやく膨らみ、ゆっくり縮む
+  if(V.state==='idle'){
+    if(rms<V.floor*2.2)V.floor=Math.max(.0008,V.floor*.97+rms*.03);   // 静かなときの音の大きさを覚えておく
+    if(rms>Math.max(V.floor*5,.006)&&now-V.lastOn>140){V.state='cap';V.lastOn=now;V.cap={start:V.n-x.length-64,t:now};}
+  }
+  if(V.state==='cap'&&V.n-V.cap.start>=1024){
+    const w=new Float32Array(1024);for(let i=0;i<1024;i++)w[i]=V.ring[(V.cap.start+i)&16383];
+    const f=vFeat(w);V.state='hold';V.holdUntil=now+90;vOnset(f,V.cap.t,now);
+  }
+  if(V.state==='hold'&&now>V.holdUntil&&rms<V.floor*3)V.state='idle';
+}
+function vFFT(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){
+    const ur=re[i+j],ui=im[i+j],vr=re[i+j+len/2]*cr-im[i+j+len/2]*ci,vi=re[i+j+len/2]*ci+im[i+j+len/2]*cr;re[i+j]=ur+vr;im[i+j]=ui+vi;re[i+j+len/2]=ur-vr;im[i+j+len/2]=ui-vi;
+    const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr;}}}}
+const V_BANDS=[[100,400],[400,800],[800,1300],[1300,2000],[2000,3000],[3000,4500],[4500,6500],[6500,9000]];
+function vFeat(w){
+  const n=w.length,re=new Float32Array(n),im=new Float32Array(n);let zc=0,e1=0,e2=0;
+  for(let i=0;i<n;i++){re[i]=w[i]*(.5-.5*Math.cos(2*Math.PI*i/(n-1)));if(i&&(w[i]>0)!==(w[i-1]>0))zc++;if(i<n/4)e1+=w[i]*w[i];else if(i>=n*3/4)e2+=w[i]*w[i];}
+  vFFT(re,im);const hz=V.sr/n,mag=i=>re[i]*re[i]+im[i]*im[i];
+  const bands=V_BANDS.map(([a,b])=>{let e=0;for(let i=Math.floor(a/hz);i<=Math.min(n/2-1,Math.ceil(b/hz));i++)e+=mag(i);return Math.log10(e+1e-12);});
+  const mean=bands.reduce((a,b)=>a+b,0)/bands.length;
+  let num=0,den=0;for(let i=1;i<n/2;i++){const m=mag(i);num+=m*i*hz;den+=m;}
+  return [...bands.map(b=>b-mean),(num/(den+1e-12))/4000,zc/n*10,Math.log10((e1+1e-9)/(e2+1e-9))];   // 響きの形、重心の高さ、ざらつき、出はじめの鋭さ
+}
+// 声を覚える：ぱ・た・か・ら を3回ずつ
+function vCalibrate(){V.cal={};V.calI=0;V.model=null;V.mode='cal';V.tally={};V.log=[];['vQuiz','vFree','vCopy'].forEach(id=>$(id).style.display='none');vCalPrompt();}
+function vCalPrompt(){const k=VK[V.calI],n=(V.cal[k]||[]).length;vTarget(k);
+  vMsg(`「${VJ[k]}」と、ゆっくり ${V_CAL_N} 回言ってください<br><span style="font-size:.7em;color:var(--s)">（${n} / ${V_CAL_N}）　あなたの声を覚えます</span>`);}
+function vTarget(k){document.querySelectorAll('.vc').forEach(d=>d.classList.toggle('target',d.dataset.k===k));}
+function vTrain(){
+  const all=VK.flatMap(k=>V.cal[k]),d=all[0].length,mu=Array(d).fill(0),sd=Array(d).fill(0);
+  all.forEach(f=>f.forEach((v,i)=>mu[i]+=v/all.length));all.forEach(f=>f.forEach((v,i)=>sd[i]+=(v-mu[i])**2/all.length));
+  const z=f=>f.map((v,i)=>(v-mu[i])/(Math.sqrt(sd[i])+1e-6));
+  const cen={};VK.forEach(k=>{const zs=V.cal[k].map(z);cen[k]=zs[0].map((_,i)=>zs.reduce((a,q)=>a+q[i],0)/zs.length);});
+  V.model={mu,sd,z,cen};
+}
+function vClassify(f){const q=V.model.z(f);const ds=VK.map(k=>[k,Math.sqrt(V.model.cen[k].reduce((a,c,i)=>a+(c-q[i])**2,0))]).sort((a,b)=>a[1]-b[1]);
+  return {k:ds[0][0],conf:(ds[1][1]-ds[0][1])/(ds[1][1]+1e-6)};}
+function vOnset(f,tOn,tDone){
+  V.ripples.push({t0:performance.now(),a:Math.min(1,V.rms*25)});
+  if(V.mode==='cal'){
+    const k=VK[V.calI];(V.cal[k]=V.cal[k]||[]).push(f);V.pulse[k]=1;tone(SCALE[V.calI*2],90,.06);
+    if(V.cal[k].length>=V_CAL_N){V.calI++;if(V.calI>=VK.length){vTrain();vTarget(null);V.mode='free';vMsg('覚えました。自由に「ぱ・た・か・ら」と言ってみてください');
+      ['vQuiz','vFree','vCopy'].forEach(id=>$(id).style.display='');return;}}
+    vCalPrompt();return;
+  }
+  if(!V.model)return;
+  const c=vClassify(f),lat=Math.round(tDone-tOn+512/V.sr*1000);V.lat.push(lat);if(V.lat.length>30)V.lat.shift();
+  V.pulse[c.k]=1;
+  const rec={t:Math.round(performance.now()),pred:c.k,conf:+c.conf.toFixed(2),latMs:lat,feat:f.map(v=>+v.toFixed(3))};
+  if(V.mode==='quiz'&&V.quiz){
+    rec.target=V.quiz;rec.ok=c.k===V.quiz;const T=V.tally[V.quiz]=V.tally[V.quiz]||{n:0,ok:0};T.n++;if(rec.ok)T.ok++;
+    tone(rec.ok?1047:330,140,.08,rec.ok?'sine':'triangle');V.quiz=null;vTarget(null);setTimeout(vNextQuiz,700);
+  }
+  V.log.push(rec);vShowStat();
+}
+function vNextQuiz(){if(V.mode!=='quiz'||scene!=='voice')return;V.quiz=VK[(Math.random()*4)|0];vTarget(V.quiz);vMsg(`「${VJ[V.quiz]}」と言ってください`);}
+function vShowStat(){
+  const lat=V.lat.length?Math.round(V.lat.reduce((a,b)=>a+b,0)/V.lat.length):null;
+  const rows=VK.map(k=>{const T=V.tally[k];return T&&T.n?`${VJ[k]} <b>${T.ok}/${T.n}</b>`:`${VJ[k]} —`;}).join('　');
+  const all=VK.reduce((a,k)=>a+(V.tally[k]?V.tally[k].n:0),0),ok=VK.reduce((a,k)=>a+(V.tally[k]?V.tally[k].ok:0),0);
+  vStat(`声の出はじめから光るまで　約 <b>${lat??'—'}</b> ミリ秒<br>${V.mode==='quiz'||all?`お題の当たり　${rows}${all?`　（全体 <b>${Math.round(ok/all*100)}%</b>）`:''}`:'「お題を出す」で、聞き分けの当たり具合を確かめられます'}`);
+}
+function vFrame(now,dt){
+  // 上：Oral の O の光の玉。声の大きさで膨らみ、声の出はじめに光の波紋が広がる
+  const b=$('vTop').getBoundingClientRect(),cx=W/2,cy=b.top+b.height*.55,base=Math.min(b.height*.16,30),p=pal('blue','blue',0);
+  const lv=clamp(V.level*28);
+  V.ripples=V.ripples.filter(r=>now-r.t0<900);
+  ctx.globalCompositeOperation='lighter';
+  V.ripples.forEach(r=>{const k=(now-r.t0)/900;ctx.strokeStyle=`rgba(${p.c25},${(1-k)*.7*(.4+.6*r.a)})`;ctx.lineWidth=2.5*(1-k)+.5;ctx.beginPath();ctx.arc(cx,cy,base*(1.4+k*4.5),0,Math.PI*2);ctx.stroke();});
+  ctx.globalCompositeOperation='source-over';
+  drawOrb(cx,cy,base*(1+lv*.9),1,p);
+  // 下：ぱ・た・か・ら の丸。聞き分けた丸が、ぷくっと膨らんで光る
+  document.querySelectorAll('.vc').forEach(d=>{const k=d.dataset.k,r=d.getBoundingClientRect();V.pulse[k]=Math.max(0,V.pulse[k]-dt*2.4);
+    const pu=V.pulse[k];d.style.transform=`scale(${1+.22*Math.sin(Math.PI*Math.min(1,(1-pu)*1.4))*(pu>0?1:0)+.0})`;
+    if(pu>0)drawOrb(r.left+r.width/2,r.top+r.height/2,r.width*.12*(1+pu),pu,p);});
+}
+$('vMic').addEventListener('click',vStart);
+$('vCal').addEventListener('click',vCalibrate);
+$('vQuiz').addEventListener('click',()=>{if(!V.model)return;V.mode='quiz';V.tally={};vShowStat();vNextQuiz();});
+$('vFree').addEventListener('click',()=>{if(!V.model)return;V.mode='free';V.quiz=null;vTarget(null);vMsg('自由に「ぱ・た・か・ら」と言ってみてください');vShowStat();});
+$('vCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify({app:'OR',kind:'voiceTest',version:GAME_VERSION,ua:navigator.userAgent,sr:V.sr,bands:V_BANDS,cal:V.cal,tally:V.tally,log:V.log}));vStat('記録を写しました（クリップボード）');}catch(e){vStat('この画面では写せませんでした');}});
+$('vBack').addEventListener('click',()=>{V.mode=V.model?'free':V.mode;show('home');});
+
 // ================= やめたとき：どこでやめたかを残す =================
 // 途中でやめた記録は、それ自体が大事な手がかり（どの段の何秒目で離れたか）。端末の中だけに残す
 function quitRun(reason){
@@ -750,10 +954,12 @@ let suck=null;
 const fromJolil=location.hash==='#jolil';
 const today=()=>new Date().toLocaleDateString('ja-JP');
 function homeState(){
-  const done=store.get('dailyDone',null)===today();
-  $('homeJolil').style.display=fromJolil?'flex':'none';
-  $('homeDaily').style.display=!fromJolil&&!done?'flex':'none';
-  $('homeDone').style.display=!fromJolil&&done?'flex':'none';
+  const done=store.get('dailyDone',null)===today(),me=APP==='memol';
+  $('homeJolil').style.display=me&&fromJolil?'flex':'none';
+  $('homeDaily').style.display=me&&!fromJolil&&!done?'flex':'none';
+  $('homeDone').style.display=me&&!fromJolil&&done?'flex':'none';
+  $('homeOral').style.display=me?'none':'flex';
+  $('homeSub').innerHTML=me?'光の玉と、すこし遊びましょう<br><span style="color:var(--s);font-size:.85em">2〜3分ほどです</span>':'声で、光を動かしましょう<br><span style="color:var(--s);font-size:.85em">お口の体操（試作）</span>';
 }
 homeState();
 // 遊びはランダム。ただし同じ遊びが3回続かないように（慣れを防ぐ。変化があった方が頭の体操になる）
@@ -769,10 +975,12 @@ function begin(mode){
 }
 // 試作の確かめ用：ロゴの光の玉を3秒のうちに5回触ると、今日の分をもう一度遊べる
 let devTaps=[];
-$('home').addEventListener('pointerdown',e=>{const m=logoM();if(Math.hypot(e.clientX-m.ox,e.clientY-m.oy)>m.r*4)return;
+$('home').addEventListener('pointerdown',e=>{if(APP!=='memol'||swap)return;const m={ox:mainOrbPos.x,oy:mainOrbPos.y,r:mainGeom('memol').r};if(Math.hypot(e.clientX-m.ox,e.clientY-m.oy)>m.r*4)return;
   const now=performance.now();devTaps=devTaps.filter(t=>now-t<3000);devTaps.push(now);
   if(devTaps.length>=5){devTaps=[];store.set('dailyDone',null);homeState();tone(1319,200);burst(m.ox,m.oy,pal('blue','blue',0),30);}});
 $('start').addEventListener('click',()=>begin('daily'));
+$('swapBtn').addEventListener('click',doSwap);
+$('voiceGo').addEventListener('click',()=>openVoice());
 $('startFormal').addEventListener('click',()=>begin('formal'));
 $('toRec').addEventListener('click',()=>openRec());
 $('toRec2').addEventListener('click',()=>openRec());
@@ -786,10 +994,10 @@ $('toHome').addEventListener('click',()=>{radarAnim=null;logo.s=1;logo.a=1;homeS
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.033,(now-last)/1000);last=now;const t=now/1000;
-  const m=logoM();
-  drawSky(t,(scene==='home'||suck)?{x:m.ox,y:m.oy}:{x:W/2,y:H*.5});
+  drawSky(t,(scene==='home'||suck)?mainOrbPos:{x:W/2,y:H*.5});
   if(suck){const k=clamp((now-suck.t0)/900);logo.s=Math.max(0,1-easeInBack(k));logo.a=1-k*k;if(k>=1){suck=null;guide(0);}}
-  if(scene==='home'||suck)drawLogo(m,t,dt);
+  if(scene==='home'||suck)drawHomeLogos(t,dt);
+  if(scene==='voice')vFrame(now,dt);
   if(scene==='rec'){   // わたしの夜空：遊んだ日ごとに星。日をつなぐ淡い線で星座に。今日の星は光の玉
     const b=$('skyBox').getBoundingClientRect();
     if(b.width&&b.bottom>0&&b.top<H){
