@@ -307,7 +307,9 @@ function drawHomeLogos(t,dt){
     const nM=swap.newMain,nC=swap.newCorner,a0=rot(A),b0=rot(B);
     const a={x:a0.x+(nC.ox-B.x)*e,y:a0.y+(nC.oy-B.y)*e},b={x:b0.x+(nM.ox-A.x)*e,y:b0.y+(nM.oy-A.y)*e};
     const ra=A.r+(nC.r-A.r)*e,rb=B.r+(nM.r-B.r)*e;
-    drawLogoText(swap.oldMain,1-2*k);drawLogoText(swap.oldCorner,1-2*k);drawLogoText(swap.newMain,2*k-1);drawLogoText(swap.newCorner,2*k-1);
+    const ko=clamp(k/.42),ki=clamp((k-.5)/.5);   // 前半で奥へ消え、後半で奥から出てくる
+    const so=Math.max(0,1-easeInBack(ko)),ao=1-ko*ko,si=.15+.85*(1+2.70158*Math.pow(ki-1,3)+1.70158*Math.pow(ki-1,2)),ai=clamp(ki*1.6);
+    drawLogoText(swap.oldMain,ao,so);drawLogoText(swap.oldCorner,ao,so);if(ki>0){drawLogoText(swap.newMain,ai,si);drawLogoText(swap.newCorner,ai,si);}
     logo.trail.push(a);logo.trail2.push(b);if(logo.trail.length>30)logo.trail.shift();if(logo.trail2.length>30)logo.trail2.shift();
     drawTrail(logo.trail,ra,p,1);drawTrail(logo.trail2,rb,p,1);drawOrb(a.x,a.y,ra,1,p);drawOrb(b.x,b.y,rb,1,p);
     mainOrbPos=e<.5?a:b;
@@ -356,7 +358,7 @@ function drawLogo(m,t,dt){
 // ② 白は「すぐ触れて」の合図。多くは「触れる色」に染まり、ときどき触れる前に「触れない色」に染まる → 手を止める
 //    染まるまでの遅れは、その人に合わせて動かす（止められたら遅く＝難しく、止められなければ早く＝易しく）
 // ③ ②のまま、ルール（どちらの色に触れるか）が不意に何度か入れ替わる
-const GAME_VERSION='0.8.1', SCORING_VERSION='0.7.0-仮';
+const GAME_VERSION='0.8.2', SCORING_VERSION='0.7.0-仮';
 // 12-18 若「慣れるから、光の軌跡と白い光の遊びを、ランダムで出す」「1日1回」「『頭の測定』は頭が悪いみたい → 脳のはたらきチェック／頭の体操」
 // 12-17 23:46 若「エフェクトはそのまま、時間だけ少しだけ甘めに」→ 色が出てからの猶予 +0.1秒、ペースの下限 +0.2秒、叱らない時間 +0.05秒
 // 12-17 若「白を急いで押せたのに、赤になりかけで押してダメ扱いは……」→ ①変わった直後0.2秒は叱らない ②ぱっと変わる ③待つと損をする
@@ -735,7 +737,7 @@ function kFrame(now,dt){
   if(K.fl){
     const f=K.fl,t=clamp((now-f.t0)/f.dur),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2,u=1-e;
     o.x=u*u*f.x0+2*u*e*f.cx+e*e*f.x1;o.y=u*u*f.y0+2*u*e*f.cy+e*e*f.y1;
-    const base=K.mode==='show'?1:.85;o.a=base*(1-f.dim*Math.sin(Math.PI*t));
+    const base=K.mode==='show'?1:.85;if(!f.arrived)o.a=base*(1-f.dim*Math.sin(Math.PI*t));   // 飛んでいる間だけ明るさを決める（着いたあとは場面にまかせる）
     if(t>=1&&!f.arrived){f.arrived=true;
       if(K.mode==='show'){K.glow[f.block]=1;kPop(f.block);tone(SCALE[f.block%SCALE.length],200,.12);
         run.events.push({t:ms(now),type:'showStep',phase:K.phase.key,i:K.showI-1,block:f.block});}}
@@ -743,7 +745,7 @@ function kFrame(now,dt){
   if(K.mode==='hold'){o.a=Math.max(0,o.a-dt*2);if(now>=K.holdUntil)kInput(now);}
   // 12-18 若「答える番になったとき、玉が最後の場所に残っていると紛らわしい」→ 答える番では玉はいったん消え、最初に触れた瞬間にそこへ現れる
   //   （最初のブロックの上に置いておくと、一つ目の答えを教えてしまうため）
-  if(K.mode==='input'){if(K.lastTap==null)o.a=Math.max(0,o.a-dt*3);else if(K.fl&&K.fl.arrived)o.a=Math.max(.35,o.a-dt*1.2);if(now-(K.lastTap||K.inputAt)>K_IDLE_MS)kResult(false,now,'idle');}
+  if(K.mode==='input'){if(K.lastTap==null)o.a=K.phase.kind==='backward'?Math.max(.5,o.a-dt*1.5):Math.max(0,o.a-dt*3);else if(K.fl&&K.fl.arrived)o.a=Math.max(.35,o.a-dt*1.2);if(now-(K.lastTap||K.inputAt)>K_IDLE_MS)kResult(false,now,'idle');}
   K.trail.push({x:o.x,y:o.y});if(K.trail.length>40)K.trail.shift();
   // ブロック：ふだんは静かな紺。光が着くと、ほのかに青く灯ってゆっくり消え、ぷくっと膨らんで戻る（ばねは見た目だけ）
   g.blocks.forEach((b,i)=>{
